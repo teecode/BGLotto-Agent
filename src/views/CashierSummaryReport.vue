@@ -51,7 +51,7 @@
       <FigureGrid :figures="figures" />
 
       <!-- The same money, split by game type -->
-      <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <section v-for="game in gameTotals" :key="game.name" class="card p-5">
           <h3 class="font-bold text-navy-700 dark:text-white">{{ game.name }}</h3>
           <dl class="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4 lg:grid-cols-2 2xl:grid-cols-4">
@@ -260,6 +260,9 @@ const stats = reactive({
   totalAccumulatorSales: 0,
   totalAccumulatorWinnings: 0,
   totalAccumulatorCommission: 0,
+  totalSureballSales: 0,
+  totalSureballWinnings: 0,
+  totalSureballCommission: 0,
   activeCashierCount: 0,
   noSalesCashierCount: 0,
 })
@@ -287,6 +290,7 @@ const gameTotals = computed(() =>
   [
     { name: '5/90', sales: stats.totalLotto590Sales, commission: stats.totalLotto590Commission, claimed: stats.totalLotto590Winnings },
     { name: 'Accumulator', sales: stats.totalAccumulatorSales, commission: stats.totalAccumulatorCommission, claimed: stats.totalAccumulatorWinnings },
+    { name: 'Sure Balls', sales: stats.totalSureballSales, commission: stats.totalSureballCommission, claimed: stats.totalSureballWinnings },
   ].map((game) => {
     const balance = gameBalance(game.sales, game.commission, game.claimed)
     return {
@@ -318,6 +322,7 @@ const cashierFigures = (row) => [
 const cashierGames = (row) => [
   { name: '5/90', sales: row.lotto590Sales, commission: row.lotto590Commission, claimed: row.lotto590Winnings, balance: gameBalance(row.lotto590Sales, row.lotto590Commission, row.lotto590Winnings) },
   { name: 'Accumulator', sales: row.accumulatorSales, commission: row.accumulatorCommission, claimed: row.accumulatorWinnings, balance: gameBalance(row.accumulatorSales, row.accumulatorCommission, row.accumulatorWinnings) },
+  { name: 'Sure Balls', sales: row.sureballSales ?? 0, commission: row.sureballCommission ?? 0, claimed: row.sureballWinnings ?? 0, balance: gameBalance(row.sureballSales ?? 0, row.sureballCommission ?? 0, row.sureballWinnings ?? 0) },
 ]
 
 const onDateChange = (val) => {
@@ -357,6 +362,9 @@ const load = async () => {
       totalAccumulatorSales: data.totalAccumulatorSales ?? 0,
       totalAccumulatorWinnings: data.totalAccumulatorWinnings ?? 0,
       totalAccumulatorCommission: data.totalAccumulatorCommission ?? 0,
+      totalSureballSales: data.totalSureballSales ?? 0,
+      totalSureballWinnings: data.totalSureballWinnings ?? 0,
+      totalSureballCommission: data.totalSureballCommission ?? 0,
       activeCashierCount: data.activeCashierCount ?? 0,
       noSalesCashierCount: data.noSalesCashierCount ?? 0,
     })

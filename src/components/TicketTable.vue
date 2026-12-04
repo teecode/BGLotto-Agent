@@ -22,12 +22,15 @@
                     
                     <div class="mb-4">
                         <p class="text-[10px] font-bold text-navy-400 uppercase tracking-widest mb-2">Bet Numbers</p>
-                        <div class="flex flex-wrap gap-1.5">
+                        <div v-if="parseBetNumbers(item.bet1).length" class="flex flex-wrap gap-1.5">
                             <span v-for="(num, nIdx) in parseBetNumbers(item.bet1)" :key="nIdx" 
                                   class="size-8 rounded-full bg-brand-50 dark:bg-brand-500/10 text-brand-500 text-xs font-bold flex items-center justify-center shadow-sm border border-brand-100 dark:border-brand-500/20">
                                 {{ num }}
                             </span>
                         </div>
+                        <p v-else class="text-xs font-semibold text-navy-500 dark:text-navy-300">
+                            Standard — {{ item.betType?.description || item.betType?.name || 'Market Bet' }}
+                        </p>
                     </div>
                     
                     <div class="grid grid-cols-1 gap-3 text-sm">
@@ -68,12 +71,15 @@
                             <td class="px-4 py-4 text-center font-bold text-navy-400 group-hover:text-brand-500 transition-colors">{{ key + 1 }}</td>
                             <td class="px-4 py-4">
                                 <!-- Split balls into bubbles for accumulator support -->
-                                <div class="flex flex-wrap gap-1.5">
+                                <div v-if="parseBetNumbers(item.bet1).length" class="flex flex-wrap gap-1.5">
                                     <span v-for="(num, nIdx) in parseBetNumbers(item.bet1)" :key="nIdx" 
                                           class="size-8 rounded-full bg-brand-50 dark:bg-brand-500/10 text-brand-500 text-xs font-bold flex items-center justify-center shadow-sm border border-brand-100 dark:border-brand-500/20 group-hover:scale-110 group-hover:shadow-brand-500/20 transition-all">
                                         {{ num }}
                                     </span>
                                 </div>
+                                <span v-else class="text-xs font-semibold text-navy-500 dark:text-navy-300">
+                                    Standard — {{ item.betType?.description || item.betType?.name || 'Market Bet' }}
+                                </span>
                             </td>
                             <td class="px-4 py-4 font-bold">
                                 <span class="bg-gray-100 dark:bg-navy-900 text-navy-500 dark:text-navy-300 px-2.5 py-1 rounded-md text-[10px] uppercase tracking-wider">
@@ -118,7 +124,7 @@ const parseBetNumbers = (betStr) => {
     if (!betStr) return [];
     // Use convertArray to strip brackets, then split by comma
     const raw = convertArray(betStr);
-    return raw.split(',').map(s => s.trim()).filter(s => s !== '');
+    return raw.split(',').map(s => s.trim()).filter(s => s !== '' && Number(s) > 0);
 };
 </script>
 

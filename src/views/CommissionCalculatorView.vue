@@ -79,6 +79,29 @@
             (of 10% total)
           </p>
         </div>
+
+        <!-- Sure Balls cashier commission -->
+        <div class="space-y-1.5">
+          <label for="rate-sureball" class="eyebrow block">Sure Balls Cashier Commission</label>
+          <div class="relative">
+            <input
+              id="rate-sureball"
+              v-model.number="rateSureballCashier"
+              type="number"
+              inputmode="decimal"
+              min="0"
+              max="10"
+              step="0.5"
+              class="w-full px-4 py-2.5 pr-10 bg-gray-50 dark:bg-navy-900/50 border border-gray-200 dark:border-navy-600 rounded-xl text-navy-700 dark:text-white font-semibold focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent"
+            />
+            <span class="absolute right-3 top-1/2 -translate-y-1/2 text-navy-400 font-bold text-sm" aria-hidden="true">%</span>
+          </div>
+          <p class="text-xs text-navy-400">
+            Principal agent:
+            <span class="font-bold text-navy-700 dark:text-white">{{ pct(clamp(10 - rateSureballCashier, 0, 10)) }}</span>
+            (of 10% total)
+          </p>
+        </div>
       </div>
 
       <div class="mt-5">
@@ -116,7 +139,7 @@
           <div class="rounded-3xl bg-brand-600 p-5 text-white shadow-sm">
             <p class="text-sm font-semibold text-white/85">Principal agent takes</p>
             <p class="tabular mt-1 whitespace-nowrap text-2xl font-bold sm:text-3xl">{{ moneyExact(totals.grandPrincipalComm) }}</p>
-            <p class="mt-1 text-sm text-white/85">5/90 and Accumulator commission together</p>
+            <p class="mt-1 text-sm text-white/85">5/90, Accumulator and Sure Balls commission together</p>
           </div>
           <div class="card p-5">
             <p class="text-sm font-semibold text-navy-400">All cashiers take</p>
@@ -277,9 +300,11 @@ const shopId = Number(authStore.user?.shopId ?? 0)
 const calcDate = ref(format(new Date(), 'yyyy-MM-dd'))
 const rate590Cashier = ref(30)
 const rateAccumCashier = ref(7)
+const rateSureballCashier = ref(5)
 
 const RATE_590_TOTAL = 35
 const RATE_ACCUM_TOTAL = 10
+const RATE_SUREBALL_TOTAL = 10
 
 const calcLoading = ref(false)
 const calcLoaded = ref(false)
@@ -287,7 +312,7 @@ const calcItems = ref([])
 
 // What the answer on screen was worked out with. The fields can be edited afterwards
 // without the figures claiming a date or a split they were not calculated for.
-const ran = reactive({ date: '', cashier590: 30, cashierAccum: 7 })
+const ran = reactive({ date: '', cashier590: 30, cashierAccum: 7, cashierSureball: 5 })
 
 const totals = reactive({
   lotto590Sales: 0,
@@ -298,6 +323,10 @@ const totals = reactive({
   accumulatorTotalComm: 0,
   accumulatorCashierComm: 0,
   accumulatorPrincipalComm: 0,
+  sureballSales: 0,
+  sureballTotalComm: 0,
+  sureballCashierComm: 0,
+  sureballPrincipalComm: 0,
   grandCashierComm: 0,
   grandPrincipalComm: 0,
   totalClaimedCount: 0,
@@ -310,11 +339,12 @@ const round1 = (n) => Math.round(n * 10) / 10
 const pct = (n) => `${round1(Number(n) || 0)}%`
 const claimed = (n) => `${count(n)} ticket${Number(n) === 1 ? '' : 's'} claimed`
 
-// The two game types, with the rates of the last calculation. `key` is the prefix of their fields.
+// The three game types, with the rates of the last calculation. `key` is the prefix of their fields.
 const games = computed(() =>
   [
     { key: 'lotto590', name: '5/90', totalRate: RATE_590_TOTAL, cashierRate: ran.cashier590 },
     { key: 'accumulator', name: 'Accumulator', totalRate: RATE_ACCUM_TOTAL, cashierRate: ran.cashierAccum },
+    { key: 'sureball', name: 'Sure Balls', totalRate: RATE_SUREBALL_TOTAL, cashierRate: ran.cashierSureball },
   ].map((game) => {
     const cashierShare = round1((game.cashierRate / game.totalRate) * 100)
     return {
@@ -345,8 +375,10 @@ const calculate = async () => {
   const date = calcDate.value
   const cashier590 = clamp(rate590Cashier.value, 0, RATE_590_TOTAL)
   const cashierAccum = clamp(rateAccumCashier.value, 0, RATE_ACCUM_TOTAL)
+  const cashierSureball = clamp(rateSureballCashier.value, 0, RATE_SUREBALL_TOTAL)
   const principal590 = RATE_590_TOTAL - cashier590
   const principalAccum = RATE_ACCUM_TOTAL - cashierAccum
+  const principalSureball = RATE_SUREBALL_TOTAL - cashierSureball
 
   try {
     calcLoading.value = true
@@ -360,6 +392,7 @@ const calculate = async () => {
       // The API sends each game type's sales already less cancelled tickets
       const lotto590Sales = Number(row.lotto590Sales) || 0
       const accumulatorSales = Number(row.accumulatorSales) || 0
+      const sureballSales = Number(row.sureballSales) || 0
 
       const lotto590TotalComm = round2(lotto590Sales * RATE_590_TOTAL / 100)
       const lotto590CashierComm = round2(lotto590Sales * cashier590 / 100)
@@ -369,7 +402,11 @@ const calculate = async () => {
       const accumulatorCashierComm = round2(accumulatorSales * cashierAccum / 100)
       const accumulatorPrincipalComm = round2(accumulatorSales * principalAccum / 100)
 
-      const totalCashierPayout = round2(lotto590CashierComm + accumulatorCashierComm)
+      const sureballTotalComm = round2(sureballSales * RATE_SUREBALL_TOTAL / 100)
+      const sureballCashierComm = round2(sureballSales * cashierSureball / 100)
+      const sureballPrincipalComm = round2(sureballSales * principalSureball / 100)
+
+      const totalCashierPayout = round2(lotto590CashierComm + accumulatorCashierComm + sureballCashierComm)
 
       return {
         cashierId: row.cashierId,
@@ -384,6 +421,10 @@ const calculate = async () => {
         accumulatorTotalComm,
         accumulatorCashierComm,
         accumulatorPrincipalComm,
+        sureballSales,
+        sureballTotalComm,
+        sureballCashierComm,
+        sureballPrincipalComm,
         totalCashierPayout,
       }
     })
@@ -399,14 +440,19 @@ const calculate = async () => {
       accumulatorTotalComm: sum('accumulatorTotalComm'),
       accumulatorCashierComm: sum('accumulatorCashierComm'),
       accumulatorPrincipalComm: sum('accumulatorPrincipalComm'),
-      grandCashierComm: round2(sum('lotto590CashierComm') + sum('accumulatorCashierComm')),
-      grandPrincipalComm: round2(sum('lotto590PrincipalComm') + sum('accumulatorPrincipalComm')),
+      sureballSales: sum('sureballSales'),
+      sureballTotalComm: sum('sureballTotalComm'),
+      sureballCashierComm: sum('sureballCashierComm'),
+      sureballPrincipalComm: sum('sureballPrincipalComm'),
+      grandCashierComm: round2(sum('lotto590CashierComm') + sum('accumulatorCashierComm') + sum('sureballCashierComm')),
+      grandPrincipalComm: round2(sum('lotto590PrincipalComm') + sum('accumulatorPrincipalComm') + sum('sureballPrincipalComm')),
       totalClaimedCount: sum('claimedCount'),
     })
 
     ran.date = date
     ran.cashier590 = cashier590
     ran.cashierAccum = cashierAccum
+    ran.cashierSureball = cashierSureball
     calcLoaded.value = true
   } catch (err) {
     snackbar.add({ type: 'error', text: 'Failed to fetch data' })

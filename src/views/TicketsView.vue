@@ -105,8 +105,15 @@
             <div class="w-full text-center border-b-2 border-dashed border-gray-200 dark:border-navy-700 pb-6 mb-6">
                <h3 class="text-2xl font-black tracking-widest uppercase text-navy-900 dark:text-white">MaxiLotto</h3>
                <p class="text-sm font-bold text-navy-500 dark:text-navy-400 mt-1 uppercase">Official Ticket Receipt</p>
-               <p class="text-xs text-navy-500 dark:text-navy-400 mt-4 font-mono">ID: #{{ ticketDetails.id }}</p>
+               <p class="text-xs text-navy-500 dark:text-navy-400 mt-4 font-mono">
+                 ID: #{{ ticketDetails.id }}
+                 <span v-if="ticketDetails.sureballRoundCode"> · {{ ticketDetails.sureballRoundCode }}</span>
+               </p>
                <p class="text-xs text-navy-500 dark:text-navy-400 font-mono mt-1">Cashier: {{ ticketDetails.playedBy }}</p>
+               <p v-if="ticketDetails.sureballJackpotCode" class="text-xs font-extrabold text-amber-600 font-mono mt-1">
+                 Jackpot Code: {{ ticketDetails.sureballJackpotCode }}
+                 <span v-if="ticketDetails.sureballJackpotWonAmount"> (Won {{ moneyExact(ticketDetails.sureballJackpotWonAmount) }})</span>
+               </p>
             </div>
 
             <div class="w-full space-y-4">

@@ -62,6 +62,9 @@
         <template #item-accumulatorSales="{ accumulatorSales }">{{ moneyExact(accumulatorSales) }}</template>
         <template #item-accumulatorCommission="{ accumulatorCommission }">{{ moneyExact(accumulatorCommission) }}</template>
         <template #item-accumulatorWinnings="{ accumulatorWinnings }">{{ moneyExact(accumulatorWinnings) }}</template>
+        <template #item-sureballSales="{ sureballSales }">{{ moneyExact(sureballSales) }}</template>
+        <template #item-sureballCommission="{ sureballCommission }">{{ moneyExact(sureballCommission) }}</template>
+        <template #item-sureballWinnings="{ sureballWinnings }">{{ moneyExact(sureballWinnings) }}</template>
         <template #item-net_Balance="{ net_Balance }">
           <span :class="net_Balance < 0 ? 'text-red-600 dark:text-red-400' : ''" class="font-bold">
             {{ moneyExact(net_Balance) }}
@@ -175,6 +178,18 @@ let cashierTableHeader = reactive([
   {
     label: 'Accum. Claimed',
     key: 'accumulatorWinnings'
+  },
+  {
+    label: 'Sure Balls Sales',
+    key: 'sureballSales'
+  },
+  {
+    label: 'Sure Balls Comm.',
+    key: 'sureballCommission'
+  },
+  {
+    label: 'Sure Balls Claimed',
+    key: 'sureballWinnings'
   },
   {
     label: 'Balance',

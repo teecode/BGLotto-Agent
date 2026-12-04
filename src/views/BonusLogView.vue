@@ -66,6 +66,7 @@
         <template #item-amount="{ amount }">{{ moneyExact(amount) }}</template>
         <template #item-stake="{ stake }">{{ moneyExact(stake) }}</template>
         <template #item-totalSales="{ totalSales }">{{ moneyExact(totalSales) }}</template>
+        <template #item-gameTypes="{ gameTypes }">{{ describeGameTypes(gameTypes) }}</template>
       </AppTable>
     </div>
   </div>
@@ -84,6 +85,11 @@ import FigureGrid from '@/components/ui/FigureGrid.vue'
 import { moneyExact } from '@/services/format'
 
 const snackbar = useSnackbar()
+
+// which games' net sales the bonus was worked out on (codes from the retail API's ShopBonusGameTypes)
+const gameTypeLabels = { '590': '5/90', ACCUMULATOR: 'Accumulator', SUREBALLS: 'Sure Balls' }
+const describeGameTypes = (codes) =>
+  Array.isArray(codes) && codes.length ? codes.map((code) => gameTypeLabels[code] || code).join(' + ') : '-'
 const authStore = useAuthStore()
 
 let cashierDets = ref([])
@@ -110,6 +116,7 @@ let bonusTableHeader = reactive([
   { label: 'Terminal', key: 'terminalSerial' },
   { label: 'Stake', key: 'stake' },
   { label: 'Total Sales', key: 'totalSales' },
+  { label: 'Games', key: 'gameTypes' },
   { label: 'Bonus %', key: 'percentage' },
   { label: 'Amount', key: 'amount' }
 ])
