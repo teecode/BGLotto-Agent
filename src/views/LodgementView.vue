@@ -73,13 +73,14 @@ import { format } from 'date-fns'
 const snackbar = useSnackbar()
 const authStore = useAuthStore()
 
-let date = ref()
+const todayStr = format(new Date(), 'yyyy-MM-dd')
+let date = ref([todayStr, todayStr])
 let error = ref(false)
 let loading2 = ref(false)
 // Stays false until the first answer, so the figures show placeholders only on arrival
 const loadedOnce = ref(false)
-let startDate = ref(format(new Date(), 'yyyy-MM-dd'))
-let endDate = ref(format(new Date(), 'yyyy-MM-dd'))
+let startDate = ref(todayStr)
+let endDate = ref(todayStr)
 const lodgement = ref([])
 
 // Paging: the API returns one page at a time and says how many rows there are in all

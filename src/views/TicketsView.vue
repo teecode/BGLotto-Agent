@@ -8,20 +8,60 @@
           <p class="text-navy-400 font-medium">View and manage shop ticket records</p>
         </div>
         
-        <div class="flex flex-wrap items-center gap-4 w-full md:w-auto">
-          <div class="flex-1 md:flex-none min-w-[200px]">
+        <div class="flex flex-wrap items-center gap-3 w-full md:w-auto">
+          <div class="min-w-[140px]">
+            <input
+              v-model.trim="ticketIdQuery"
+              type="search"
+              inputmode="numeric"
+              placeholder="Ticket ID..."
+              aria-label="Search by Ticket ID"
+              class="w-full px-3.5 py-2.5 bg-gray-50 dark:bg-navy-900 border-none rounded-xl text-sm text-navy-700 dark:text-white focus:ring-2 focus:ring-brand-500/20 transition-all outline-none"
+            />
+          </div>
+
+          <div class="min-w-[140px]">
+            <select
+              v-model="selectedProduct"
+              aria-label="Product"
+              class="w-full px-3.5 py-2.5 bg-gray-50 dark:bg-navy-900 border-none rounded-xl text-sm text-navy-700 dark:text-white focus:ring-2 focus:ring-brand-500/20 transition-all outline-none cursor-pointer"
+            >
+              <option value="">All Products</option>
+              <option value="1">5/90 Single</option>
+              <option value="2">Accumulator</option>
+              <option value="3">Sure Balls</option>
+            </select>
+          </div>
+
+          <div class="min-w-[140px]">
+            <select
+              v-model="selectedStatus"
+              aria-label="Status"
+              class="w-full px-3.5 py-2.5 bg-gray-50 dark:bg-navy-900 border-none rounded-xl text-sm text-navy-700 dark:text-white focus:ring-2 focus:ring-brand-500/20 transition-all outline-none cursor-pointer"
+            >
+              <option value="">All Statuses</option>
+              <option value="1">Undecided</option>
+              <option value="2">Won (Unclaimed)</option>
+              <option value="5">Paid</option>
+              <option value="3">Lost</option>
+              <option value="4">Cancelled</option>
+            </select>
+          </div>
+
+          <div class="min-w-[170px]">
             <select 
               v-model="selectedCashier"
-              class="w-full px-4 py-2.5 bg-gray-50 dark:bg-navy-900 border-none rounded-xl text-sm text-navy-700 dark:text-white focus:ring-2 focus:ring-brand-500/20 transition-all outline-none appearance-none cursor-pointer"
+              aria-label="Cashier"
+              class="w-full px-3.5 py-2.5 bg-gray-50 dark:bg-navy-900 border-none rounded-xl text-sm text-navy-700 dark:text-white focus:ring-2 focus:ring-brand-500/20 transition-all outline-none cursor-pointer"
             >
-              <option value="" disabled selected>Choose a Cashier</option>
+              <option value="">All Cashiers</option>
               <option v-for="cash in cashierDets" :key="cash.id" :value="cash.id">
                 {{ cash.firstname }} {{ cash.lastname }}
               </option>
             </select>
           </div>
           
-          <div class="flex-1 md:flex-none">
+          <div>
             <date-picker 
               v-model:value="today" 
               type="date" 
@@ -80,6 +120,25 @@
 
         <template #item-amount="{ amount }">
           <span class="font-bold">{{ moneyExact(amount) }}</span>
+        </template>
+
+        <template #item-wonAmount="{ wonAmount }">
+          <span class="font-bold tabular" :class="Number(wonAmount) > 0 ? 'text-emerald-600' : 'text-navy-400'">
+            {{ moneyExact(wonAmount || 0) }}
+          </span>
+        </template>
+
+        <template #item-status="{ status }">
+          <span
+            class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider"
+            :class="statusBadgeClass(status?.name)"
+          >
+            {{ status?.name || '—' }}
+          </span>
+        </template>
+
+        <template #item-terminalSerial="{ terminalSerial }">
+          <span class="font-mono text-xs text-navy-500 dark:text-navy-300">{{ terminalSerial || '—' }}</span>
         </template>
 
 
@@ -142,9 +201,17 @@
             </div>
 
             <div class="w-full space-y-4">
-              <div class="flex justify-between items-end border-b-2 border-dashed border-gray-200 dark:border-navy-700 pb-4 mb-4">
-                 <span class="text-sm font-bold text-navy-500 dark:text-navy-400 uppercase">Total Stake</span>
-                 <span class="text-2xl font-black">{{ moneyExact(ticketDetails.amount) }}</span>
+              <div class="grid grid-cols-2 gap-4 border-b-2 border-dashed border-gray-200 dark:border-navy-700 pb-4 mb-4">
+                <div>
+                  <span class="block text-xs font-bold text-navy-500 dark:text-navy-400 uppercase">Total Stake</span>
+                  <span class="text-2xl font-black">{{ moneyExact(ticketDetails.amount) }}</span>
+                </div>
+                <div class="text-right">
+                  <span class="block text-xs font-bold text-navy-500 dark:text-navy-400 uppercase">Won Amount</span>
+                  <span class="text-2xl font-black" :class="Number(ticketDetails.wonAmount) > 0 ? 'text-emerald-600' : 'text-navy-400'">
+                    {{ moneyExact(ticketDetails.wonAmount || 0) }}
+                  </span>
+                </div>
               </div>
               <div class="w-full">
                  <p class="text-center text-xs font-bold text-navy-400 uppercase tracking-widest mb-4">Bet Slips</p>
@@ -204,9 +271,11 @@
 import { moneyExact } from '@/services/format'
 import FigureGrid from '@/components/ui/FigureGrid.vue'
 import { ref, reactive, onMounted, watch, watchEffect, computed } from 'vue';
+import { useRoute } from 'vue-router';
 import axios from 'axios';
 import { useSnackbar } from "vue3-snackbar";
 import { useAuthStore } from '@/stores/auth';
+import logOut from '@/services/logout';
 import { format } from 'date-fns';
 import DatePicker from 'vue-datepicker-next';
 import 'vue-datepicker-next/index.css';
@@ -216,12 +285,14 @@ import TicketTable from '@/components/TicketTable.vue'
 
 const snackbar = useSnackbar();
 const authStore = useAuthStore();
+const route = useRoute();
 
+const initialProduct = String(route.query.product || '').toLowerCase();
 
 const userId = ref(Number(authStore.user.shopId));
 const today = ref(format(new Date(), "yyyy-MM-dd"));
 const tickets = ref([]);
-let cashierDets = reactive([]);
+const cashierDets = ref([]);
 let loading = ref(false);
 let totalData = ref(null);
 let totalPages = ref(0);
@@ -230,6 +301,9 @@ let pageSize = ref(100);
 const page = ref(1);
 const loadingTickets = ref(false);
 let selectedCashier = ref("");
+const selectedProduct = ref(initialProduct === 'sureballs' ? '3' : '');
+const selectedStatus = ref("");
+const ticketIdQuery = ref("");
 let error = ref(false);
 let showModal = ref(false);
 let ticketDetails = ref([]);
@@ -268,36 +342,35 @@ const totalUndecidedAmount = computed(() => {
         .reduce((sum, t) => sum + (t.amount || 0), 0);
 });
 
-let ticketsTableHeader = reactive([
-    {
-        label: "Date",
-        key: "gameDate"
-    },
-    {
-        label: "Ticket Id",
-        key: "id"
-    },
-    {
-        label: "Cashier",
-        key: "playedBy"
-    },
-    {
-        label: "Shop Name",
-        key: "shopName"
-    },
-    {
-        label: "Game",
-        key: "game"
-    },
-    {
-        label: "Amount",
-        key: "amount"
-    },
+const totalUnclaimedWonAmount = computed(() => {
+    return tickets.value
+        .filter(t => t.status?.name === 'Won')
+        .reduce((sum, t) => sum + (t.wonAmount || 0), 0);
+});
 
-    {
-        label: "View Ticket",
-        key: "view"
-    }
+const totalUnclaimedWonCount = computed(() => {
+    return tickets.value.filter(t => t.status?.name === 'Won').length;
+});
+
+const statusBadgeClass = (name) => {
+    const key = String(name || '').toLowerCase();
+    if (key === 'won') return 'bg-amber-100 text-amber-800';
+    if (key === 'paid') return 'bg-emerald-100 text-emerald-700';
+    if (key === 'lost') return 'bg-rose-100 text-rose-700';
+    if (key === 'cancelled') return 'bg-gray-200 text-gray-700';
+    return 'bg-gray-100 text-gray-600 dark:bg-navy-900 dark:text-navy-300';
+};
+
+let ticketsTableHeader = reactive([
+    { label: "Date", key: "gameDate" },
+    { label: "Ticket Id", key: "id" },
+    { label: "Cashier", key: "playedBy" },
+    { label: "Terminal", key: "terminalSerial" },
+    { label: "Game", key: "game" },
+    { label: "Amount", key: "amount" },
+    { label: "Won", key: "wonAmount" },
+    { label: "Status", key: "status" },
+    { label: "View Ticket", key: "view" }
 ]);
 
 
@@ -305,9 +378,9 @@ let ticketsTableHeader = reactive([
 const summary = computed(() => [
     { label: 'Tickets found', value: Number(totalData.value ?? 0).toLocaleString('en-US') },
     { label: 'Stake (this page)', value: moneyExact(totalAmount.value) },
-    { label: 'Cancelled (this page)', value: moneyExact(totalCancelledAmount.value) },
-    { label: 'Undecided (this page)', value: moneyExact(totalUndecidedAmount.value) },
+    { label: 'Won (unclaimed)', value: moneyExact(totalUnclaimedWonAmount.value), note: `${totalUnclaimedWonCount.value} ticket${totalUnclaimedWonCount.value !== 1 ? 's' : ''}` },
     { label: 'Paid (this page)', value: moneyExact(totalPaidAmount.value), note: `${totalPaidCount.value} ticket${totalPaidCount.value !== 1 ? 's' : ''} claimed` },
+    { label: 'Cancelled (this page)', value: moneyExact(totalCancelledAmount.value) },
 ]);
 
 /** Only the answer to the latest request is shown, so a slow earlier page cannot overwrite it */
@@ -315,13 +388,24 @@ let requestId = 0;
 
 const fetchTickets = async () => {
     // Read here, before the first await, so that watchEffect reruns this when any of them changes
-    const query = `Date=${today.value}&CustomerId=${selectedCashier.value}&Page=${page.value}&PageSize=${pageSize.value}`;
-    // Clearing the date leaves nothing to ask for; keep what is on screen
-    if (!today.value) return;
+    const params = new URLSearchParams();
+    if (ticketIdQuery.value && /^\d+$/.test(ticketIdQuery.value)) {
+        params.set('Id', ticketIdQuery.value);
+    } else if (today.value) {
+        params.set('Date', today.value);
+    } else {
+        return;
+    }
+    if (selectedCashier.value) params.set('CustomerId', String(selectedCashier.value));
+    if (selectedProduct.value) params.set('TicketType', selectedProduct.value);
+    if (selectedStatus.value) params.set('TicketStatus', selectedStatus.value);
+    params.set('Page', String(page.value));
+    params.set('PageSize', String(pageSize.value));
+
     const request = ++requestId;
     try {
         loadingTickets.value = true;
-        const res = await axios.get(`/Ticket/registered-tickets?${query}`);
+        const res = await axios.get(`/Ticket/registered-tickets?${params.toString()}`);
         if (request !== requestId) return;
         tickets.value = res.data.data || [];
         totalData.value = res.data.totalCount;
@@ -342,7 +426,7 @@ const fetchCasheirs = async () => {
     try {
         loading.value = true;
         const res = await axios.get(`Retail/cashiers?ShopId=${userId.value}`);
-        cashierDets = res.data.data;
+        cashierDets.value = res.data.data || [];
         loading.value = false;
     } catch (err) {
         console.log(err)
@@ -377,9 +461,9 @@ onMounted(() => {
     fetchCasheirs();
 });
 
-// Another day or cashier starts again from the first page. Declared before the watchEffect
+// Another filter starts again from the first page. Declared before the watchEffect
 // so the page is already back at 1 when the tickets are asked for.
-watch([today, selectedCashier], () => {
+watch([today, selectedCashier, selectedProduct, selectedStatus, ticketIdQuery], () => {
     page.value = 1;
 });
 

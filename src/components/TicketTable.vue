@@ -9,15 +9,19 @@
                 <div v-for="(item, key) in betslips" :key="'mob-'+key" class="bg-white/80 dark:bg-navy-800/80 backdrop-blur-md rounded-2xl p-4 border border-brand-100/50 dark:border-navy-700 shadow-sm relative overflow-hidden">
                     <div class="absolute top-0 left-0 w-1 h-full bg-brand-500"></div>
                     <div class="flex justify-between items-center border-b border-gray-100 dark:border-navy-700 pb-3 mb-3">
-                        <div class="flex items-center gap-2">
+                        <div class="flex items-center gap-2 flex-wrap">
                             <span class="text-xs font-bold text-navy-400">#{{ key + 1 }}</span>
                             <span class="bg-gray-100 dark:bg-navy-900 text-navy-500 dark:text-navy-300 px-2 py-0.5 rounded text-[10px] uppercase tracking-wider font-bold">
                                 {{ item.betType?.name || 'N/A' }}
                             </span>
                             <span v-if="item.winningType === 2" class="bg-brand-50 text-brand-500 px-2 py-0.5 rounded text-[10px] uppercase tracking-wider font-bold">Machine</span>
                             <span v-else-if="item.winningType === 3" class="bg-brand-50 text-brand-500 px-2 py-0.5 rounded text-[10px] uppercase tracking-wider font-bold">Double Chance</span>
+                            <span v-else-if="item.winningType === 4" class="bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded text-[10px] uppercase tracking-wider font-bold">Sure Balls</span>
                             <span v-else class="bg-gray-100 dark:bg-navy-900 text-navy-500 dark:text-navy-300 px-2 py-0.5 rounded text-[10px] uppercase tracking-wider font-bold">Normal</span>
                         </div>
+                        <span v-if="item.ticketStatus?.name" class="px-2 py-0.5 rounded text-[10px] uppercase tracking-wider font-bold" :class="statusClass(item.ticketStatus?.name)">
+                            {{ item.ticketStatus.name }}
+                        </span>
                     </div>
                     
                     <div class="mb-4">
@@ -33,11 +37,15 @@
                         </p>
                     </div>
                     
-                    <div class="grid grid-cols-1 gap-3 text-sm">
+                    <div class="grid grid-cols-2 gap-3 text-sm">
                         <div class="bg-gray-50 dark:bg-navy-900 rounded-xl p-2.5 flex flex-col justify-center">
                             <p class="text-[10px] font-bold text-navy-400 uppercase tracking-widest">Amount</p>
                             <p class="font-bold text-navy-700 dark:text-white mt-0.5">{{ moneyExact(item.amount) }}</p>
                             <p class="text-[10px] text-navy-400 mt-0.5">{{ item.lines }} lines × {{ moneyExact(item.stakePerLine) }}</p>
+                        </div>
+                        <div class="bg-gray-50 dark:bg-navy-900 rounded-xl p-2.5 flex flex-col justify-center">
+                            <p class="text-[10px] font-bold text-navy-400 uppercase tracking-widest">Won</p>
+                            <p class="font-bold mt-0.5" :class="Number(item.wonAmount) > 0 ? 'text-emerald-600' : 'text-navy-400'">{{ moneyExact(item.wonAmount || 0) }}</p>
                         </div>
                     </div>
                 </div>
@@ -64,6 +72,8 @@
                             <th class="px-4 py-4 whitespace-nowrap text-right">Lines</th>
                             <th class="px-4 py-4 whitespace-nowrap text-right">Stake/Line</th>
                             <th class="px-4 py-4 whitespace-nowrap text-right">Amount</th>
+                            <th class="px-4 py-4 whitespace-nowrap text-right">Won</th>
+                            <th class="px-4 py-4 whitespace-nowrap">Status</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-gray-100/80 dark:divide-navy-700">
@@ -89,11 +99,19 @@
                             <td class="px-4 py-4 font-bold">
                                 <span v-if="item.winningType === 2" class="bg-brand-50 text-brand-500 px-2.5 py-1 rounded-md text-[10px] uppercase tracking-wider font-bold">Machine</span>
                                 <span v-else-if="item.winningType === 3" class="bg-brand-50 text-brand-500 px-2.5 py-1 rounded-md text-[10px] uppercase tracking-wider font-bold">Double Chance</span>
+                                <span v-else-if="item.winningType === 4" class="bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-md text-[10px] uppercase tracking-wider font-bold">Sure Balls</span>
                                 <span v-else class="bg-gray-100 dark:bg-navy-900 text-navy-500 dark:text-navy-300 px-2.5 py-1 rounded-md text-[10px] uppercase tracking-wider font-bold">Normal</span>
                             </td>
                             <td class="px-4 py-4 text-right font-medium">{{ item.lines }}</td>
                             <td class="px-4 py-4 text-right font-medium">{{ moneyExact(item.stakePerLine) }}</td>
                             <td class="px-4 py-4 text-right font-bold text-navy-700 dark:text-white">{{ moneyExact(item.amount) }}</td>
+                            <td class="px-4 py-4 text-right font-bold" :class="Number(item.wonAmount) > 0 ? 'text-emerald-600' : 'text-navy-400'">{{ moneyExact(item.wonAmount || 0) }}</td>
+                            <td class="px-4 py-4">
+                                <span v-if="item.ticketStatus?.name" class="px-2 py-0.5 rounded text-[10px] uppercase tracking-wider font-bold" :class="statusClass(item.ticketStatus?.name)">
+                                    {{ item.ticketStatus.name }}
+                                </span>
+                                <span v-else class="text-xs text-navy-400">—</span>
+                            </td>
                         </tr>
                     </tbody>
                 </table>
@@ -125,6 +143,14 @@ const parseBetNumbers = (betStr) => {
     // Use convertArray to strip brackets, then split by comma
     const raw = convertArray(betStr);
     return raw.split(',').map(s => s.trim()).filter(s => s !== '' && Number(s) > 0);
+};
+
+const statusClass = (name) => {
+    const key = String(name || '').toLowerCase();
+    if (key === 'won' || key === 'paid') return 'bg-emerald-100 text-emerald-700';
+    if (key === 'lost') return 'bg-rose-100 text-rose-700';
+    if (key === 'cancelled') return 'bg-amber-100 text-amber-700';
+    return 'bg-gray-100 text-gray-700 dark:bg-navy-900 dark:text-navy-300';
 };
 </script>
 

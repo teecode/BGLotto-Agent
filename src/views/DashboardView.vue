@@ -23,6 +23,9 @@
       </div>
     </header>
 
+    <!-- Days without sales before the shop is closed (hidden while MaxiLotto has the rule off) -->
+    <ShopActivityCard />
+
     <!-- Terminals at risk of being taken back -->
     <section v-if="inoperativeTerminals.length > 0" class="rounded-3xl border border-amber-300 bg-amber-50 p-4 dark:border-amber-500/40 dark:bg-amber-500/10 sm:p-5" aria-label="Terminal warning">
       <div class="flex items-start gap-3">
@@ -85,22 +88,22 @@
       <div v-if="!noFigures" class="grid grid-cols-2 gap-4 xl:col-span-2" :class="dimmed">
         <StatTile
           label="Net sales"
-          :value="money(current.netSales)"
+          :value="moneyExact(current.netSales)"
           :change="loaded ? change(current.netSales, previous.netSales) : null"
-          :previous="loaded && previous.netSales ? money(previous.netSales) : ''"
+          :previous="loaded && previous.netSales ? moneyExact(previous.netSales) : ''"
           up-is="good"
           :trend="days.map((day) => day.netSales)"
           :loading="!loaded && !error"
           hint="Stake placed, less the stake on cancelled tickets"
         >
           <!-- What the net figure is made of -->
-          <span class="tabular">Gross {{ money(current.sales) }} less {{ money(current.cancelled) }} cancelled</span>
+          <span class="tabular">Gross {{ moneyExact(current.sales) }} less {{ moneyExact(current.cancelled) }} cancelled</span>
         </StatTile>
         <StatTile
           label="Commission earned"
-          :value="money(current.commission)"
+          :value="moneyExact(current.commission)"
           :change="loaded ? change(current.commission, previous.commission) : null"
-          :previous="loaded && previous.commission ? money(previous.commission) : ''"
+          :previous="loaded && previous.commission ? moneyExact(previous.commission) : ''"
           up-is="good"
           :trend="days.map((day) => day.commission)"
           :loading="!loaded && !error"
@@ -109,26 +112,29 @@
           <span class="tabular">{{ percent(current.commission, current.netSales) }} of net sales</span>
         </StatTile>
         <StatTile
-          label="Winnings paid"
-          :value="money(current.paid)"
+          label="Prizes paid"
+          :value="moneyExact(current.paid)"
           :change="loaded ? change(current.paid, previous.paid) : null"
-          :previous="loaded && previous.paid ? money(previous.paid) : ''"
+          :previous="loaded && previous.paid ? moneyExact(previous.paid) : ''"
           :trend="days.map((day) => day.paid)"
           :loading="!loaded && !error"
           hint="Winning tickets claimed and paid in your shop"
         >
-          <span class="tabular">{{ count(current.paidCount) }} {{ current.paidCount === 1 ? 'ticket' : 'tickets' }} paid</span>
+          <span class="tabular">
+            {{ count(current.paidCount) }} {{ current.paidCount === 1 ? 'ticket' : 'tickets' }} paid
+            <template v-if="current.winnings > current.paid"> · Won {{ moneyExact(current.winnings) }}</template>
+          </span>
         </StatTile>
         <StatTile
-          label="Net balance"
-          :value="money(current.balance)"
+          label="Net payable to MaxiLotto"
+          :value="moneyExact(current.balance)"
           :change="loaded ? change(current.balance, previous.balance) : null"
-          :previous="loaded && previous.balance ? money(previous.balance) : ''"
+          :previous="loaded && previous.balance ? moneyExact(previous.balance) : ''"
           :trend="days.map((day) => day.balance)"
           :loading="!loaded && !error"
-          hint="Net sales less commission and winnings paid"
+          hint="Net sales minus your commission and prizes paid in shop"
         >
-          <span>Net sales less commission and winnings paid</span>
+          <span>{{ current.balance < 0 ? 'MaxiLotto owes your shop' : 'Net sales − commission − prizes paid' }}</span>
         </StatTile>
       </div>
     </div>
@@ -152,27 +158,34 @@
       </section>
 
       <section class="card flex flex-col gap-5 p-5 sm:p-6">
-        <div>
-          <h2 class="text-lg font-bold text-navy-700 dark:text-white">Sales by product</h2>
-          <p class="mt-0.5 text-sm text-navy-400">Gross sales in the selected period</p>
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <h2 class="text-lg font-bold text-navy-700 dark:text-white">Net sales by product</h2>
+            <p class="mt-0.5 text-sm text-navy-400">Net sales (after cancellations) in the selected period</p>
+          </div>
+          <RouterLink to="/dashboard/sure-balls" class="btn-quiet shrink-0 py-1.5 px-3 text-xs">Sure Balls</RouterLink>
         </div>
 
         <span v-if="cashiersLoading && !breakdown" class="skeleton h-24 w-full"></span>
         <p v-else-if="cashiersError" class="text-sm font-medium text-navy-400">{{ cashiersError }}</p>
         <template v-else-if="productTotal > 0">
-          <!-- One hue in two strengths: a share of the same thing, not two different things -->
-          <div class="flex h-3 gap-0.5 overflow-hidden rounded-full" role="img" :aria-label="`5/90 ${percent(breakdown!.lotto590Sales, productTotal, 0)}, Accumulator ${percent(breakdown!.accumulatorSales, productTotal, 0)}`">
+          <div class="flex h-3 gap-0.5 overflow-hidden rounded-full" role="img" :aria-label="`5/90 ${percent(breakdown!.lotto590Sales, productTotal, 0)}, Accumulator ${percent(breakdown!.accumulatorSales, productTotal, 0)}, Sure Balls ${percent(breakdown!.sureballSales, productTotal, 0)}`">
             <div class="bg-chart-1" :style="{ width: `${(breakdown!.lotto590Sales / productTotal) * 100}%` }"></div>
-            <div class="bg-chart-1/40" :style="{ width: `${(breakdown!.accumulatorSales / productTotal) * 100}%` }"></div>
+            <div class="bg-chart-1/45" :style="{ width: `${(breakdown!.accumulatorSales / productTotal) * 100}%` }"></div>
+            <div class="bg-emerald-500" :style="{ width: `${(breakdown!.sureballSales / productTotal) * 100}%` }"></div>
           </div>
           <dl class="space-y-2 text-sm">
             <div class="flex items-center justify-between gap-3">
               <dt class="flex items-center gap-2 font-semibold text-navy-600 dark:text-navy-200"><span class="size-2.5 rounded-sm bg-chart-1" aria-hidden="true"></span>5/90</dt>
-              <dd class="tabular font-bold text-navy-700 dark:text-white">{{ money(breakdown!.lotto590Sales) }} <span class="font-medium text-navy-400">· {{ percent(breakdown!.lotto590Sales, productTotal, 0) }}</span></dd>
+              <dd class="tabular font-bold text-navy-700 dark:text-white">{{ moneyExact(breakdown!.lotto590Sales) }} <span class="font-medium text-navy-400">· {{ percent(breakdown!.lotto590Sales, productTotal, 0) }}</span></dd>
             </div>
             <div class="flex items-center justify-between gap-3">
-              <dt class="flex items-center gap-2 font-semibold text-navy-600 dark:text-navy-200"><span class="size-2.5 rounded-sm bg-chart-1/40" aria-hidden="true"></span>Accumulator</dt>
-              <dd class="tabular font-bold text-navy-700 dark:text-white">{{ money(breakdown!.accumulatorSales) }} <span class="font-medium text-navy-400">· {{ percent(breakdown!.accumulatorSales, productTotal, 0) }}</span></dd>
+              <dt class="flex items-center gap-2 font-semibold text-navy-600 dark:text-navy-200"><span class="size-2.5 rounded-sm bg-chart-1/45" aria-hidden="true"></span>Accumulator</dt>
+              <dd class="tabular font-bold text-navy-700 dark:text-white">{{ moneyExact(breakdown!.accumulatorSales) }} <span class="font-medium text-navy-400">· {{ percent(breakdown!.accumulatorSales, productTotal, 0) }}</span></dd>
+            </div>
+            <div class="flex items-center justify-between gap-3">
+              <dt class="flex items-center gap-2 font-semibold text-navy-600 dark:text-navy-200"><span class="size-2.5 rounded-sm bg-emerald-500" aria-hidden="true"></span>Sure Balls (6/48)</dt>
+              <dd class="tabular font-bold text-navy-700 dark:text-white">{{ moneyExact(breakdown!.sureballSales) }} <span class="font-medium text-navy-400">· {{ percent(breakdown!.sureballSales, productTotal, 0) }}</span></dd>
             </div>
           </dl>
         </template>
@@ -397,6 +410,7 @@ import { useSnackbar } from 'vue3-snackbar'
 import { useAuthStore } from '../stores/auth'
 import Modal from '@/components/Modal.vue'
 import AppIcon from '@/components/AppIcon.vue'
+import ShopActivityCard from '@/components/ShopActivityCard.vue'
 import StatTile from '@/components/ui/StatTile.vue'
 import TrendChart from '@/components/ui/TrendChart.vue'
 import BarList from '@/components/ui/BarList.vue'
@@ -465,7 +479,11 @@ const ratios = computed(() => [
   { label: 'Cancellation rate', value: percent(current.value.cancelled, current.value.sales), hint: 'Cancelled stake as a share of gross sales' },
 ])
 
-const productTotal = computed(() => (breakdown.value ? breakdown.value.lotto590Sales + breakdown.value.accumulatorSales : 0))
+const productTotal = computed(() =>
+  breakdown.value
+    ? breakdown.value.lotto590Sales + breakdown.value.accumulatorSales + breakdown.value.sureballSales
+    : 0
+)
 
 const topCashiers = computed<BarItem[]>(() =>
   (breakdown.value?.selling ?? []).slice(0, 5).map((cashier) => ({

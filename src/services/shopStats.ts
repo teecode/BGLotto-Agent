@@ -111,13 +111,20 @@ export interface CashierRow {
 }
 
 export interface CashierBreakdown {
-  /** Cashiers who sold in the period, best first */
+  /** Cashiers who sold, cancelled or paid in the period, best net sales first */
   selling: CashierRow[]
-  /** Cashiers of the shop who sold nothing in the period */
+  /** Cashiers of the shop who had zero sales in the period */
   idle: { id: number; name: string; username: string }[]
-  /** Gross sales by product, across the whole shop */
+  /** Net sales by product (after cancellations), across the whole shop */
   lotto590Sales: number
   accumulatorSales: number
+  sureballSales: number
+  lotto590Commission: number
+  accumulatorCommission: number
+  sureballCommission: number
+  lotto590Winnings: number
+  accumulatorWinnings: number
+  sureballWinnings: number
 }
 
 export async function fetchCashiers(shopId: number, range: DateRange): Promise<CashierBreakdown> {
@@ -137,12 +144,54 @@ export async function fetchCashiers(shopId: number, range: DateRange): Promise<C
   return {
     selling: items
       .map((item) => ({ ...person(item), netSales: num(item.sales) - num(item.cancelled), paid: num(item.paid), commission: num(item.commission) }))
-      .filter((row) => row.netSales > 0)
+      .filter((row) => row.netSales !== 0 || row.paid > 0 || row.commission !== 0)
       .sort((a, b) => b.netSales - a.netSales),
     idle: noSales.map(person),
-    lotto590Sales: items.reduce((total, item) => total + num(item.lotto590Sales), 0),
-    accumulatorSales: items.reduce((total, item) => total + num(item.accumulatorSales), 0),
+    lotto590Sales: num(data.totalLotto590Sales ?? items.reduce((total, item) => total + num(item.lotto590Sales), 0)),
+    accumulatorSales: num(data.totalAccumulatorSales ?? items.reduce((total, item) => total + num(item.accumulatorSales), 0)),
+    sureballSales: num(data.totalSureballSales ?? items.reduce((total, item) => total + num(item.sureballSales), 0)),
+    lotto590Commission: num(data.totalLotto590Commission),
+    accumulatorCommission: num(data.totalAccumulatorCommission),
+    sureballCommission: num(data.totalSureballCommission),
+    lotto590Winnings: num(data.totalLotto590Winnings),
+    accumulatorWinnings: num(data.totalAccumulatorWinnings),
+    sureballWinnings: num(data.totalSureballWinnings),
   }
+}
+
+export interface ShopRates {
+  lotto590: number
+  accumulator: number
+  sureball: number
+}
+
+export async function fetchShopRates(shopId: number): Promise<ShopRates> {
+  const res = await axios.get('Retail/shop/GetShopById', { params: { ShopId: shopId } })
+  const d = res.data || {}
+  return {
+    lotto590: num(d.commission ?? 0),
+    accumulator: num(d.accumulatorCommission ?? 10),
+    sureball: num(d.sureballCommission ?? 10),
+  }
+}
+
+export async function fetchSureballsShopReport(shopId: number, range: DateRange): Promise<any> {
+  const res = await axios.get('sureballs/shop/report', {
+    params: { shopId, fromDate: isoDate(range.from), toDate: isoDate(range.to) },
+  })
+  return res.data
+}
+
+export async function fetchSureballsState(): Promise<any> {
+  const res = await axios.get('sureballs/state')
+  return res.data
+}
+
+export async function fetchSureballsHistory(page = 1, pageSize = 15, date?: string): Promise<any> {
+  const res = await axios.get('sureballs/history', {
+    params: { page, pageSize, ...(date ? { date } : {}) },
+  })
+  return res.data
 }
 
 export interface GameRow {

@@ -24,6 +24,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     title: 'Sales',
     links: [
+      { title: 'Sure Balls', to: '/dashboard/sure-balls', icon: 'sparkles' },
       { title: 'Tickets', to: '/dashboard/tickets', icon: 'ticket' },
       { title: 'Shop Statistics', to: '/dashboard/shop-statistics', icon: 'chart' },
       { title: 'Game Statistics', to: '/dashboard/game-statistics', icon: 'grid' },

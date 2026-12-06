@@ -19,14 +19,15 @@
         </router-link>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-5">
-        <!-- Date -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <!-- Date range -->
         <div class="space-y-1.5">
-          <label for="calc-date" class="eyebrow block">Date</label>
+          <label for="calc-date" class="eyebrow block">Date range</label>
           <date-picker
-            v-model:value="calcDate"
+            v-model:value="calcRange"
             type="date"
-            placeholder="Select date"
+            range
+            placeholder="Select date range"
             value-type="format"
             format="YYYY-MM-DD"
             :input-attr="{ id: 'calc-date' }"
@@ -44,7 +45,7 @@
               type="number"
               inputmode="decimal"
               min="0"
-              max="35"
+              :max="rate590Total"
               step="0.5"
               class="w-full px-4 py-2.5 pr-10 bg-gray-50 dark:bg-navy-900/50 border border-gray-200 dark:border-navy-600 rounded-xl text-navy-700 dark:text-white font-semibold focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent"
             />
@@ -52,8 +53,8 @@
           </div>
           <p class="text-xs text-navy-400">
             Principal agent:
-            <span class="font-bold text-navy-700 dark:text-white">{{ pct(clamp(35 - rate590Cashier, 0, 35)) }}</span>
-            (of 35% total)
+            <span class="font-bold text-navy-700 dark:text-white">{{ pct(clamp(rate590Total - rate590Cashier, 0, rate590Total)) }}</span>
+            (of {{ pct(rate590Total) }} shop rate)
           </p>
         </div>
 
@@ -67,7 +68,7 @@
               type="number"
               inputmode="decimal"
               min="0"
-              max="10"
+              :max="rateAccumTotal"
               step="0.5"
               class="w-full px-4 py-2.5 pr-10 bg-gray-50 dark:bg-navy-900/50 border border-gray-200 dark:border-navy-600 rounded-xl text-navy-700 dark:text-white font-semibold focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent"
             />
@@ -75,8 +76,8 @@
           </div>
           <p class="text-xs text-navy-400">
             Principal agent:
-            <span class="font-bold text-navy-700 dark:text-white">{{ pct(clamp(10 - rateAccumCashier, 0, 10)) }}</span>
-            (of 10% total)
+            <span class="font-bold text-navy-700 dark:text-white">{{ pct(clamp(rateAccumTotal - rateAccumCashier, 0, rateAccumTotal)) }}</span>
+            (of {{ pct(rateAccumTotal) }} shop rate)
           </p>
         </div>
 
@@ -90,7 +91,7 @@
               type="number"
               inputmode="decimal"
               min="0"
-              max="10"
+              :max="rateSureballTotal"
               step="0.5"
               class="w-full px-4 py-2.5 pr-10 bg-gray-50 dark:bg-navy-900/50 border border-gray-200 dark:border-navy-600 rounded-xl text-navy-700 dark:text-white font-semibold focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent"
             />
@@ -98,8 +99,8 @@
           </div>
           <p class="text-xs text-navy-400">
             Principal agent:
-            <span class="font-bold text-navy-700 dark:text-white">{{ pct(clamp(10 - rateSureballCashier, 0, 10)) }}</span>
-            (of 10% total)
+            <span class="font-bold text-navy-700 dark:text-white">{{ pct(clamp(rateSureballTotal - rateSureballCashier, 0, rateSureballTotal)) }}</span>
+            (of {{ pct(rateSureballTotal) }} shop rate)
           </p>
         </div>
       </div>
@@ -108,7 +109,7 @@
         <button
           type="button"
           @click="calculate"
-          :disabled="calcLoading || !calcDate"
+          :disabled="calcLoading || !calcRange?.[0] || !calcRange?.[1]"
           class="btn-primary w-full px-6 sm:w-auto"
         >
           <svg v-if="calcLoading" class="animate-spin size-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" aria-hidden="true">
@@ -284,7 +285,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import axios from 'axios'
 import { useSnackbar } from 'vue3-snackbar'
 import { useAuthStore } from '@/stores/auth'
@@ -292,19 +293,21 @@ import DatePicker from 'vue-datepicker-next'
 import 'vue-datepicker-next/index.css'
 import { format } from 'date-fns'
 import { moneyExact, count } from '@/services/format'
+import { fetchShopRates } from '@/services/shopStats'
 
 const snackbar = useSnackbar()
 const authStore = useAuthStore()
 const shopId = Number(authStore.user?.shopId ?? 0)
 
-const calcDate = ref(format(new Date(), 'yyyy-MM-dd'))
+const todayStr = format(new Date(), 'yyyy-MM-dd')
+const calcRange = ref([todayStr, todayStr])
 const rate590Cashier = ref(30)
 const rateAccumCashier = ref(7)
 const rateSureballCashier = ref(5)
 
-const RATE_590_TOTAL = 35
-const RATE_ACCUM_TOTAL = 10
-const RATE_SUREBALL_TOTAL = 10
+const rate590Total = ref(35)
+const rateAccumTotal = ref(10)
+const rateSureballTotal = ref(10)
 
 const calcLoading = ref(false)
 const calcLoaded = ref(false)
@@ -312,7 +315,15 @@ const calcItems = ref([])
 
 // What the answer on screen was worked out with. The fields can be edited afterwards
 // without the figures claiming a date or a split they were not calculated for.
-const ran = reactive({ date: '', cashier590: 30, cashierAccum: 7, cashierSureball: 5 })
+const ran = reactive({
+  date: '',
+  total590: 35,
+  totalAccum: 10,
+  totalSureball: 10,
+  cashier590: 30,
+  cashierAccum: 7,
+  cashierSureball: 5,
+})
 
 const totals = reactive({
   lotto590Sales: 0,
@@ -342,14 +353,14 @@ const claimed = (n) => `${count(n)} ticket${Number(n) === 1 ? '' : 's'} claimed`
 // The three game types, with the rates of the last calculation. `key` is the prefix of their fields.
 const games = computed(() =>
   [
-    { key: 'lotto590', name: '5/90', totalRate: RATE_590_TOTAL, cashierRate: ran.cashier590 },
-    { key: 'accumulator', name: 'Accumulator', totalRate: RATE_ACCUM_TOTAL, cashierRate: ran.cashierAccum },
-    { key: 'sureball', name: 'Sure Balls', totalRate: RATE_SUREBALL_TOTAL, cashierRate: ran.cashierSureball },
+    { key: 'lotto590', name: '5/90', totalRate: ran.total590, cashierRate: ran.cashier590 },
+    { key: 'accumulator', name: 'Accumulator', totalRate: ran.totalAccum, cashierRate: ran.cashierAccum },
+    { key: 'sureball', name: 'Sure Balls', totalRate: ran.totalSureball, cashierRate: ran.cashierSureball },
   ].map((game) => {
-    const cashierShare = round1((game.cashierRate / game.totalRate) * 100)
+    const cashierShare = game.totalRate > 0 ? round1((game.cashierRate / game.totalRate) * 100) : 0
     return {
       ...game,
-      principalRate: round1(game.totalRate - game.cashierRate),
+      principalRate: Math.max(0, round1(game.totalRate - game.cashierRate)),
       // Of the commission the game generated, how much goes to each side
       cashierShare,
       principalShare: round1(100 - cashierShare),
@@ -368,22 +379,27 @@ const splitFigures = (source, game, wholeShop) => [
 ]
 
 const calculate = async () => {
-  if (!calcDate.value) {
-    snackbar.add({ type: 'warning', text: 'Please select a date' })
+  const from = calcRange.value?.[0]
+  const to = calcRange.value?.[1]
+  if (!from || !to) {
+    snackbar.add({ type: 'warning', text: 'Please select a date range' })
     return
   }
-  const date = calcDate.value
-  const cashier590 = clamp(rate590Cashier.value, 0, RATE_590_TOTAL)
-  const cashierAccum = clamp(rateAccumCashier.value, 0, RATE_ACCUM_TOTAL)
-  const cashierSureball = clamp(rateSureballCashier.value, 0, RATE_SUREBALL_TOTAL)
-  const principal590 = RATE_590_TOTAL - cashier590
-  const principalAccum = RATE_ACCUM_TOTAL - cashierAccum
-  const principalSureball = RATE_SUREBALL_TOTAL - cashierSureball
+  const dateLabel = from === to ? from : `${from} to ${to}`
+  const total590 = Number(rate590Total.value) || 0
+  const totalAccum = Number(rateAccumTotal.value) || 0
+  const totalSureball = Number(rateSureballTotal.value) || 0
+  const cashier590 = clamp(rate590Cashier.value, 0, total590)
+  const cashierAccum = clamp(rateAccumCashier.value, 0, totalAccum)
+  const cashierSureball = clamp(rateSureballCashier.value, 0, totalSureball)
+  const principal590 = Math.max(0, total590 - cashier590)
+  const principalAccum = Math.max(0, totalAccum - cashierAccum)
+  const principalSureball = Math.max(0, totalSureball - cashierSureball)
 
   try {
     calcLoading.value = true
     const res = await axios.get(
-      `report/cashier/summary?shopId=${shopId}&fromDate=${date}&toDate=${date}`
+      `report/cashier/summary?shopId=${shopId}&fromDate=${from}&toDate=${to}`
     )
     const data = res.data
     const rawItems = data.items ?? []
@@ -394,15 +410,15 @@ const calculate = async () => {
       const accumulatorSales = Number(row.accumulatorSales) || 0
       const sureballSales = Number(row.sureballSales) || 0
 
-      const lotto590TotalComm = round2(lotto590Sales * RATE_590_TOTAL / 100)
+      const lotto590TotalComm = round2(lotto590Sales * total590 / 100)
       const lotto590CashierComm = round2(lotto590Sales * cashier590 / 100)
       const lotto590PrincipalComm = round2(lotto590Sales * principal590 / 100)
 
-      const accumulatorTotalComm = round2(accumulatorSales * RATE_ACCUM_TOTAL / 100)
+      const accumulatorTotalComm = round2(accumulatorSales * totalAccum / 100)
       const accumulatorCashierComm = round2(accumulatorSales * cashierAccum / 100)
       const accumulatorPrincipalComm = round2(accumulatorSales * principalAccum / 100)
 
-      const sureballTotalComm = round2(sureballSales * RATE_SUREBALL_TOTAL / 100)
+      const sureballTotalComm = round2(sureballSales * totalSureball / 100)
       const sureballCashierComm = round2(sureballSales * cashierSureball / 100)
       const sureballPrincipalComm = round2(sureballSales * principalSureball / 100)
 
@@ -449,7 +465,10 @@ const calculate = async () => {
       totalClaimedCount: sum('claimedCount'),
     })
 
-    ran.date = date
+    ran.date = dateLabel
+    ran.total590 = total590
+    ran.totalAccum = totalAccum
+    ran.totalSureball = totalSureball
     ran.cashier590 = cashier590
     ran.cashierAccum = cashierAccum
     ran.cashierSureball = cashierSureball
@@ -461,4 +480,19 @@ const calculate = async () => {
     calcLoading.value = false
   }
 }
+
+onMounted(async () => {
+  if (!shopId) return
+  try {
+    const rates = await fetchShopRates(shopId)
+    if (rates.lotto590 > 0) rate590Total.value = rates.lotto590
+    if (rates.accumulator > 0) rateAccumTotal.value = rates.accumulator
+    if (rates.sureball > 0) rateSureballTotal.value = rates.sureball
+    rate590Cashier.value = Math.min(rate590Cashier.value, rate590Total.value)
+    rateAccumCashier.value = Math.min(rateAccumCashier.value, rateAccumTotal.value)
+    rateSureballCashier.value = Math.min(rateSureballCashier.value, rateSureballTotal.value)
+  } catch {
+    // Keep sensible default rates if shop lookup is temporarily unavailable
+  }
+})
 </script>

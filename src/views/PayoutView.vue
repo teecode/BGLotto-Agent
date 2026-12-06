@@ -4,17 +4,19 @@
     <header class="bg-white dark:bg-navy-800 rounded-3xl p-6 shadow-sm border border-gray-100 dark:border-navy-700">
       <div class="flex flex-col md:flex-row items-center justify-between gap-6">
         <div>
-          <h2 class="text-2xl font-bold text-navy-700 dark:text-white">Agency Payouts</h2>
-          <p class="text-navy-400 font-medium">Manage and track your withdrawal requests</p>
+          <h2 class="text-2xl font-bold text-navy-700 dark:text-white">Wallet Withdrawals (Bank Payouts)</h2>
+          <p class="text-navy-400 font-medium">Withdraw funds from your shop wallet to your settlement bank account — distinct from customer ticket cashouts</p>
         </div>
         <button 
           @click="showModal = true"
           class="w-full md:w-auto bg-brand-500 hover:bg-brand-600 text-white font-bold py-4 px-8 rounded-2xl shadow-lg shadow-brand-500/30 transition-all active:scale-[0.98]"
         >
-          Request Payout
+          Request Withdrawal
         </button>
       </div>
     </header>
+
+    <FigureGrid :figures="payoutFigures" />
 
     <!-- Table Section -->
     <div class="bg-white dark:bg-navy-800 rounded-3xl p-4 lg:p-6 shadow-sm border border-gray-100 dark:border-navy-700">
@@ -93,7 +95,12 @@
                </div>
                <div>
                  <p class="text-[10px] uppercase font-bold text-navy-400">Target Bank Account</p>
-                 <p class="text-sm font-bold text-navy-700 dark:text-white">Settlement Account</p>
+                 <p class="text-sm font-bold text-navy-700 dark:text-white">
+                   {{ shopBankSummary }}
+                 </p>
+                 <p v-if="walletBalance !== null" class="text-xs font-semibold text-brand-600 dark:text-brand-400 mt-0.5">
+                   Available wallet balance: {{ moneyExact(walletBalance) }}
+                 </p>
                </div>
              </div>
              <p class="text-xs text-navy-400 leading-relaxed">Your payout will be processed to the settlement bank account associated with your shop profile.</p>
@@ -137,17 +144,20 @@
 </template>
 
 <script setup>
-import { moneyExact } from '@/services/format'
-import { ref, watchEffect, computed } from 'vue';
+import { moneyExact, count } from '@/services/format'
+import { ref, watchEffect, computed, onMounted } from 'vue';
 import axios from 'axios';
 import { useSnackbar } from "vue3-snackbar";
 import { useAuthStore } from '../stores/auth';
 import { format } from 'date-fns';
 import AppTable from '@/components/AppTable.vue';
 import Modal from '@/components/Modal.vue';
+import FigureGrid from '@/components/ui/FigureGrid.vue';
 
 const snackbar = useSnackbar();
 const authStore = useAuthStore();
+const walletBalance = ref(null);
+const shopBankSummary = ref('Settlement Account');
 
 const tableHeader = [
   { label: "Date", key: "requestedDate" },
@@ -215,6 +225,39 @@ const closeModal = () => {
 };
 
 const isFormValid = computed(() => amount.value > 0);
+
+const payoutFigures = computed(() => {
+    const rows = userPayouts.value || [];
+    const totalRequested = rows.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+    const totalPaid = rows.filter((r) => r.isPaid).reduce((s, r) => s + (Number(r.amount) || 0), 0);
+    const totalPending = rows.filter((r) => !r.isPaid).reduce((s, r) => s + (Number(r.amount) || 0), 0);
+    return [
+        { label: 'Wallet balance', value: walletBalance.value !== null ? moneyExact(walletBalance.value) : '—' },
+        { label: 'Total requests', value: count(totalData.value ?? rows.length) },
+        { label: 'Paid (this page)', value: moneyExact(totalPaid) },
+        { label: 'Pending (this page)', value: moneyExact(totalPending), note: `Total ${moneyExact(totalRequested)}` },
+    ];
+});
+
+const fetchShopWallet = async () => {
+    if (!userId.value) return;
+    try {
+        const res = await axios.get(`Retail/shop/GetShopById?ShopId=${userId.value}`);
+        const d = res.data || {};
+        if (d.walletBalance !== undefined && d.walletBalance !== null) {
+            walletBalance.value = Number(d.walletBalance) || 0;
+        }
+        if (d.accountNumber || d.bankName) {
+            shopBankSummary.value = [d.accountName, d.accountNumber, d.bankName].filter(Boolean).join(' · ');
+        }
+    } catch {
+        // Non-fatal; withdrawal modal still works
+    }
+};
+
+onMounted(() => {
+    fetchShopWallet();
+});
 
 const updateDateChanged = (updateDate) => {
     if (updateDate) {

@@ -119,7 +119,7 @@
                 </div>
                 <div v-if="ticketDetails?.sureballJackpotCode" class="col-span-2 flex items-center justify-between rounded-xl bg-amber-100/70 px-3 py-2 text-xs font-mono font-bold text-amber-900">
                    <span>Jackpot Code: {{ ticketDetails.sureballJackpotCode }}</span>
-                   <span v-if="(ticketDetails?.sureballJackpotWonAmount ?? 0) > 0">+{{ moneyExact(ticketDetails.sureballJackpotWonAmount) }} JP</span>
+                   <span v-if="(ticketDetails?.sureballJackpotWonAmount ?? 0) > 0">Includes {{ moneyExact(ticketDetails.sureballJackpotWonAmount) }} Jackpot</span>
                 </div>
              </div>
              

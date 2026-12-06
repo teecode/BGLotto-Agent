@@ -83,6 +83,11 @@ const router = createRouter({
           component: () => import('../views/ShopGameStatisticsView.vue'),
         },
         {
+          path: 'sure-balls',
+          name: 'SureBalls',
+          component: () => import('../views/SureballsHubView.vue'),
+        },
+        {
           path: 'tickets',
           name: 'Tickets',
           component: () => import('../views/TicketsView.vue')

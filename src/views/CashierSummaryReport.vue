@@ -88,7 +88,7 @@
                 <p class="text-xs text-navy-400 mt-0.5">{{ row.cashierName }}</p>
               </div>
               <div class="shrink-0 text-right">
-                <p class="eyebrow">Balance</p>
+                <p class="eyebrow">Net payable</p>
                 <p class="tabular whitespace-nowrap text-base font-bold" :class="row.netBalance < 0 ? negativeInk : 'text-navy-700 dark:text-white'">{{ moneyExact(row.netBalance) }}</p>
               </div>
             </div>
@@ -234,17 +234,16 @@ const authStore = useAuthStore()
 const shopId = Number(authStore.user?.shopId ?? 0)
 
 const todayStr = format(new Date(), 'yyyy-MM-dd')
-const tomorrowStr = format(new Date(Date.now() + 86400000), 'yyyy-MM-dd')
 
-const date = ref([todayStr, tomorrowStr])
+const date = ref([todayStr, todayStr])
 const startDate = ref(todayStr)
-const endDate = ref(tomorrowStr)
+const endDate = ref(todayStr)
 // The page asks for its report as soon as it opens
 const loading = ref(true)
 const loaded = ref(false)
 const failed = ref(false)
 // The range the report on screen was generated for; the picker may have moved on since
-const shown = reactive({ from: todayStr, to: tomorrowStr })
+const shown = reactive({ from: todayStr, to: todayStr })
 const items = ref([])
 const noSalesItems = ref([])
 const stats = reactive({
@@ -267,7 +266,7 @@ const stats = reactive({
   noSalesCashierCount: 0,
 })
 
-const columns = ['Sales', 'Cancelled', 'Net sales', 'Commission', 'Claimed', 'Balance']
+const columns = ['Sales', 'Cancelled', 'Net sales', 'Commission', 'Claimed', 'Net payable']
 // A balance below zero is the one figure set apart by colour
 const negativeInk = 'text-red-600 dark:text-red-400'
 
@@ -280,7 +279,7 @@ const figures = computed(() => [
   { label: 'Net sales', value: moneyExact(stats.totalSales - stats.totalCancelled) },
   { label: 'Commission', value: moneyExact(stats.totalCommission) },
   { label: 'Claimed', value: moneyExact(stats.totalPaid), note: tickets(stats.totalClaimedCount) },
-  { label: 'Net balance', value: moneyExact(stats.totalNetBalance), negative: stats.totalNetBalance < 0 },
+  { label: 'Net payable', value: moneyExact(stats.totalNetBalance), negative: stats.totalNetBalance < 0, note: 'Negative = MaxiLotto owes shop' },
 ])
 
 // What is left of a game type's sales after its commission and the winnings paid on it
@@ -299,7 +298,7 @@ const gameTotals = computed(() =>
         { label: 'Net sales', value: moneyExact(game.sales) },
         { label: 'Commission', value: moneyExact(game.commission) },
         { label: 'Claimed', value: moneyExact(game.claimed) },
-        { label: 'Balance', value: moneyExact(balance), negative: balance < 0 },
+        { label: 'Net payable', value: moneyExact(balance), negative: balance < 0 },
       ],
     }
   })
@@ -329,6 +328,7 @@ const onDateChange = (val) => {
   if (val && val[0] && val[1]) {
     startDate.value = val[0]
     endDate.value = val[1]
+    load()
   }
 }
 

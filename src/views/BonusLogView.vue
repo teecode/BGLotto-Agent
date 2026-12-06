@@ -65,8 +65,40 @@
         <template #item-percentage="{ percentage }">{{ percentage }}%</template>
         <template #item-amount="{ amount }">{{ moneyExact(amount) }}</template>
         <template #item-stake="{ stake }">{{ moneyExact(stake) }}</template>
-        <template #item-totalSales="{ totalSales }">{{ moneyExact(totalSales) }}</template>
+        <template #item-totalSales="row">
+          <div>
+            <span>{{ moneyExact(row.totalSales) }}</span>
+            <span v-if="row.minimumSales > 0" class="block text-[10px] text-navy-400">Min {{ moneyExact(row.minimumSales) }}</span>
+          </div>
+        </template>
         <template #item-gameTypes="{ gameTypes }">{{ describeGameTypes(gameTypes) }}</template>
+        <template #item-status="row">
+          <span
+            v-if="row.isApplied"
+            class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-700"
+          >
+            Credited
+          </span>
+          <span
+            v-else-if="row.isFailed"
+            :title="row.failedReason || 'Credit failed'"
+            class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-rose-100 text-rose-700"
+          >
+            Failed
+          </span>
+          <span
+            v-else-if="!row.bonusApplicable"
+            class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-gray-100 text-gray-600"
+          >
+            Not Qualified
+          </span>
+          <span
+            v-else
+            class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-100 text-amber-700"
+          >
+            Pending
+          </span>
+        </template>
       </AppTable>
     </div>
   </div>
@@ -114,11 +146,12 @@ let bonusTableHeader = reactive([
   { label: 'Date', key: 'dateTo' },
   { label: 'Cashier', key: 'cashierName' },
   { label: 'Terminal', key: 'terminalSerial' },
-  { label: 'Stake', key: 'stake' },
-  { label: 'Total Sales', key: 'totalSales' },
+  { label: 'Gross Stake', key: 'stake' },
+  { label: 'Qualifying Net Sales', key: 'totalSales' },
   { label: 'Games', key: 'gameTypes' },
   { label: 'Bonus %', key: 'percentage' },
-  { label: 'Amount', key: 'amount' }
+  { label: 'Amount', key: 'amount' },
+  { label: 'Status', key: 'status' }
 ])
 
 const filteredBonuses = computed(() => {
