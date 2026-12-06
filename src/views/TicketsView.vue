@@ -61,10 +61,20 @@
           <p class="text-[10px] text-navy-400">{{ format(new Date(gameDate), 'hh:mm a') }}</p>
         </template>
         
-        <template #item-game="{ game }">
-          <div class="flex items-center gap-2">
-            <div class="size-2 rounded-full bg-brand-500"></div>
-            <span class="font-bold">{{ game.name }}</span>
+        <template #item-game="item">
+          <div class="space-y-0.5">
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="size-2 rounded-full bg-brand-500"></div>
+              <span class="font-bold">{{ item.game?.name || '—' }}</span>
+              <span
+                v-if="sureballRoundNumber(item)"
+                class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-mono font-bold"
+              >
+                Draw #{{ String(sureballRoundNumber(item)).padStart(3, '0') }}
+              </span>
+            </div>
+            <p v-if="item.sureballRoundCode" class="text-[11px] font-mono text-emerald-700 pl-4">{{ item.sureballRoundCode }}</p>
+            <p v-if="item.sureballJackpotCode" class="text-[11px] font-mono font-semibold text-amber-600 pl-4">JP {{ item.sureballJackpotCode }}</p>
           </div>
         </template>
 
@@ -105,9 +115,24 @@
             <div class="w-full text-center border-b-2 border-dashed border-gray-200 dark:border-navy-700 pb-6 mb-6">
                <h3 class="text-2xl font-black tracking-widest uppercase text-navy-900 dark:text-white">MaxiLotto</h3>
                <p class="text-sm font-bold text-navy-500 dark:text-navy-400 mt-1 uppercase">Official Ticket Receipt</p>
-               <p class="text-xs text-navy-500 dark:text-navy-400 mt-4 font-mono">
+               <div class="mt-3 flex flex-wrap items-center justify-center gap-2">
+                 <span class="text-xs font-bold text-navy-700 dark:text-white">{{ ticketDetails.game?.name || 'Game' }}</span>
+                 <span
+                   v-if="sureballRoundNumber(ticketDetails)"
+                   class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-xs font-mono font-bold"
+                 >
+                   Draw #{{ String(sureballRoundNumber(ticketDetails)).padStart(3, '0') }}
+                 </span>
+                 <span v-if="ticketDetails.status?.name" class="px-2 py-0.5 rounded bg-gray-100 text-gray-700 text-[10px] font-bold uppercase">
+                   {{ ticketDetails.status.name }}
+                 </span>
+               </div>
+               <p class="text-xs text-navy-500 dark:text-navy-400 mt-2 font-mono">
                  ID: #{{ ticketDetails.id }}
                  <span v-if="ticketDetails.sureballRoundCode"> · {{ ticketDetails.sureballRoundCode }}</span>
+               </p>
+               <p v-if="ticketDetails.ticketDrawTime" class="text-[11px] text-navy-400 font-mono mt-1">
+                 Draw: {{ format(new Date(ticketDetails.ticketDrawTime), 'dd MMM yyyy, hh:mm a') }}
                </p>
                <p class="text-xs text-navy-500 dark:text-navy-400 font-mono mt-1">Cashier: {{ ticketDetails.playedBy }}</p>
                <p v-if="ticketDetails.sureballJackpotCode" class="text-xs font-extrabold text-amber-600 font-mono mt-1">
@@ -208,6 +233,14 @@ let selectedCashier = ref("");
 let error = ref(false);
 let showModal = ref(false);
 let ticketDetails = ref([]);
+
+const sureballRoundNumber = (ticket) => {
+    if (ticket?.sureballRoundNumber && Number(ticket.sureballRoundNumber) > 0) {
+        return Number(ticket.sureballRoundNumber);
+    }
+    const match = String(ticket?.sureballRoundCode || '').match(/-(\d{1,4})$/);
+    return match ? Number(match[1]) : null;
+};
 
 const totalAmount = computed(() => {
     return tickets.value.reduce((sum, t) => sum + (t.amount || 0), 0);

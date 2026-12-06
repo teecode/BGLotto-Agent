@@ -105,6 +105,22 @@
                    <p class="text-[10px] uppercase tracking-widest font-bold text-green-600/60 dark:text-green-400/60">Winnings</p>
                    <p class="text-2xl font-black text-green-600 dark:text-green-400 drop-shadow-sm">{{ moneyExact(winningAmount) }}</p>
                 </div>
+                <div v-if="ticketDetails?.game?.name" class="space-y-1">
+                   <p class="text-[10px] uppercase tracking-widest font-bold text-green-600/60 dark:text-green-400/60">Game</p>
+                   <p class="text-sm font-bold text-navy-700 dark:text-white">{{ ticketDetails.game.name }}</p>
+                </div>
+                <div v-if="sureballRoundNumber(ticketDetails) || ticketDetails?.sureballRoundCode" class="space-y-1 text-right">
+                   <p class="text-[10px] uppercase tracking-widest font-bold text-green-600/60 dark:text-green-400/60">Sure Balls Round</p>
+                   <p class="text-sm font-bold font-mono text-navy-700 dark:text-white">
+                     <span v-if="sureballRoundNumber(ticketDetails)">Draw #{{ String(sureballRoundNumber(ticketDetails)).padStart(3, '0') }}</span>
+                     <span v-if="sureballRoundNumber(ticketDetails) && ticketDetails?.sureballRoundCode"> · </span>
+                     <span v-if="ticketDetails?.sureballRoundCode">{{ ticketDetails.sureballRoundCode }}</span>
+                   </p>
+                </div>
+                <div v-if="ticketDetails?.sureballJackpotCode" class="col-span-2 flex items-center justify-between rounded-xl bg-amber-100/70 px-3 py-2 text-xs font-mono font-bold text-amber-900">
+                   <span>Jackpot Code: {{ ticketDetails.sureballJackpotCode }}</span>
+                   <span v-if="(ticketDetails?.sureballJackpotWonAmount ?? 0) > 0">+{{ moneyExact(ticketDetails.sureballJackpotWonAmount) }} JP</span>
+                </div>
              </div>
              
              <div v-if="ticketDetails" class="mt-5 pt-4 border-t border-green-200 dark:border-green-500/20">
@@ -174,6 +190,14 @@ const form = reactive({
     ticketId: "",
     payoutPin: ""
 });
+
+const sureballRoundNumber = (ticket) => {
+    if (ticket?.sureballRoundNumber && Number(ticket.sureballRoundNumber) > 0) {
+        return Number(ticket.sureballRoundNumber);
+    }
+    const match = String(ticket?.sureballRoundCode || '').match(/-(\d{1,4})$/);
+    return match ? Number(match[1]) : null;
+};
 
 const isCheckValid = computed(() => {
   return !!(form.customerId && form.ticketId);
