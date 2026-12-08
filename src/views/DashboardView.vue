@@ -406,6 +406,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import axios from 'axios'
+import { agencyWords } from '@/services/agencyWords'
 import { useSnackbar } from 'vue3-snackbar'
 import { useAuthStore } from '../stores/auth'
 import Modal from '@/components/Modal.vue'
@@ -654,7 +655,7 @@ const submitPayout = async () => {
     }
   } catch (err: any) {
     // The API answers with either { message } or a plain sentence
-    const fromServer = err.response?.data?.message || (typeof err.response?.data === 'string' ? err.response.data : '')
+    const fromServer = agencyWords(err.response?.data?.message || (typeof err.response?.data === 'string' ? err.response.data : ''))
     payoutError.value = fromServer || `The request could not be sent: ${err.message}`
   } finally {
     processing.value = false

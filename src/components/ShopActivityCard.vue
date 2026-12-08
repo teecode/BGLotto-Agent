@@ -15,10 +15,10 @@
 
       <div class="min-w-0 flex-1">
         <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <h2 class="font-bold" :class="look.heading">{{ status.title }}</h2>
+          <h2 class="font-bold" :class="look.heading">{{ agencyWords(status.title, [status.shopName]) }}</h2>
           <span class="rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide" :class="look.chip">{{ look.label }}</span>
         </div>
-        <p class="mt-1 text-sm" :class="look.text">{{ status.message }}</p>
+        <p class="mt-1 text-sm" :class="look.text">{{ agencyWords(status.message, [status.shopName]) }}</p>
 
         <!-- One segment a day of the allowance; the used ones in the level's colour -->
         <div v-if="showMeter" class="mt-3">
@@ -56,6 +56,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import type { IconName } from '@/components/AppIcon.vue'
 import { shortDay, startOfDay, weekDay } from '@/services/format'
+import { agencyWords } from '@/services/agencyWords'
 import { apiDay, fetchShopInactivity } from '@/services/shopInactivity'
 import type { InactivityLevel, ShopInactivityStatus } from '@/services/shopInactivity'
 

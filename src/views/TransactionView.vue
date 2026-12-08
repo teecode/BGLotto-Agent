@@ -86,6 +86,7 @@ import { ref, reactive, computed, watchEffect } from 'vue'
 import axios from 'axios'
 import { useSnackbar } from 'vue3-snackbar'
 import { useAuthStore } from '@/stores/auth'
+import { agencyWords } from '@/services/agencyWords'
 import { format } from 'date-fns'
 import DatePicker from 'vue-datepicker-next'
 import 'vue-datepicker-next/index.css'
@@ -150,7 +151,13 @@ const fetchTransactions = async () => {
     const res = await axios.get(
       `report/ShopWalletTransactionsReport?ShopId=${userId.value}&Date=${startDate.value}&ToDate=${endDate.value}`
     )
-    transactions.value = Array.isArray(res.data) ? res.data : (res.data?.data ?? [])
+    const rows = Array.isArray(res.data) ? res.data : (res.data?.data ?? [])
+    // Saved descriptions and type names say "shop"; rewritten here so the search matches what is shown
+    transactions.value = rows.map((row) => ({
+      ...row,
+      description: agencyWords(row.description),
+      transactionCategoryName: agencyWords(row.transactionCategoryName),
+    }))
     error.value = transactions.value.length === 0
   } catch (err) {
     transactions.value = []

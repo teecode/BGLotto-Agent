@@ -339,6 +339,7 @@ import 'vue-datepicker-next/index.css'
 import AppIcon from '@/components/AppIcon.vue'
 import SegmentedControl from '@/components/ui/SegmentedControl.vue'
 import { useAuthStore } from '@/stores/auth'
+import { agencyWords } from '@/services/agencyWords'
 import { clockTime, count, moneyExact } from '@/services/format'
 import { fetchSureballsHistory, fetchSureballsShopReport, fetchSureballsState } from '@/services/shopStats'
 
@@ -397,7 +398,7 @@ const loadReport = async () => {
       to: new Date(`${toDate.value}T00:00:00`),
     })
   } catch (err: any) {
-    reportError.value = err?.response?.data?.message || err?.message || 'Could not load Sure Balls report.'
+    reportError.value = agencyWords(err?.response?.data?.message) || err?.message || 'Could not load Sure Balls report.'
   } finally {
     loading.value = false
   }

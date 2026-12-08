@@ -162,6 +162,7 @@ import { useSnackbar } from "vue3-snackbar";
 import OtpPad from '../components/OtpPad.vue';
 import { useDark, useToggle } from "@vueuse/core";
 import axios from 'axios';
+import { agencyWords } from '@/services/agencyWords';
 
 const snackbar = useSnackbar();
 const isDark = useDark();
@@ -197,7 +198,7 @@ const handleReset = async () => {
             snackbar.add({ type: 'success', text: 'Reset code sent to your email' });
         }
     } catch (err: any) {
-        snackbar.add({ type: 'error', text: err.response?.data?.message || `Failed to send reset code: ${err.message}` });
+        snackbar.add({ type: 'error', text: agencyWords(err.response?.data?.message) || `Failed to send reset code: ${err.message}` });
     } finally {
         processing.value = false;
     }
@@ -221,7 +222,7 @@ const submitNewPassword = async () => {
             router.push('/');
         }
     } catch (err: any) {
-        snackbar.add({ type: 'error', text: err.response?.data?.message || `Failed to reset password: ${err.message}` });
+        snackbar.add({ type: 'error', text: agencyWords(err.response?.data?.message) || `Failed to reset password: ${err.message}` });
     } finally {
         processing.value = false;
     }

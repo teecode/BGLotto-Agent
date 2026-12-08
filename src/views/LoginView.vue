@@ -114,6 +114,7 @@ import { useAuthStore } from '../stores/auth';
 import { useSnackbar } from "vue3-snackbar";
 import { useDark, useToggle } from "@vueuse/core";
 import axios from 'axios';
+import { agencyWords } from '@/services/agencyWords';
 import AppIcon from '@/components/AppIcon.vue';
 import type { IconName } from '@/components/AppIcon.vue';
 import { safeRedirect } from '@/services/session';
@@ -174,7 +175,7 @@ const handleLogin = async () => {
     }
   } catch (err: any) {
     // The API answers with either { message } or a plain sentence
-    const fromServer = err.response?.data?.message || (typeof err.response?.data === 'string' ? err.response.data : '');
+    const fromServer = agencyWords(err.response?.data?.message || (typeof err.response?.data === 'string' ? err.response.data : ''));
     errorMessage.value = !err.response
       ? 'Could not reach the server. Check your internet connection and try again.'
       : fromServer || 'Sign in failed. Check your details and try again.';

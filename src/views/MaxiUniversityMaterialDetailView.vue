@@ -27,8 +27,8 @@
         <span class="inline-block text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-brand-50 text-brand-600 dark:bg-navy-900 dark:text-brand-400 mb-2">
           {{ material.type }}
         </span>
-        <h2 class="text-2xl font-bold text-navy-700 dark:text-white">{{ material.subject }}</h2>
-        <p class="text-navy-400 font-medium mt-2 whitespace-pre-line">{{ material.description }}</p>
+        <h2 class="text-2xl font-bold text-navy-700 dark:text-white">{{ agencyWords(material.subject) }}</h2>
+        <p class="text-navy-400 font-medium mt-2 whitespace-pre-line">{{ agencyWords(material.description) }}</p>
       </header>
 
       <!-- Text lesson content -->
@@ -98,7 +98,7 @@
           </svg>
           <div class="min-w-0">
             <p class="text-[11px] font-bold uppercase tracking-wider text-navy-400">Previous</p>
-            <p class="font-bold text-navy-700 dark:text-white truncate">{{ prevEntry.subject }}</p>
+            <p class="font-bold text-navy-700 dark:text-white truncate">{{ agencyWords(prevEntry.subject) }}</p>
           </div>
         </button>
         <div v-else class="hidden sm:block"></div>
@@ -111,7 +111,7 @@
         >
           <div class="min-w-0">
             <p class="text-[11px] font-bold uppercase tracking-wider text-navy-400">Next</p>
-            <p class="font-bold text-navy-700 dark:text-white truncate">{{ nextEntry.subject }}</p>
+            <p class="font-bold text-navy-700 dark:text-white truncate">{{ agencyWords(nextEntry.subject) }}</p>
           </div>
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-5 text-navy-400 shrink-0">
             <path stroke-linecap="round" stroke-linejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" />
@@ -127,6 +127,7 @@
 </template>
 
 <script setup>
+import { agencyWords } from '@/services/agencyWords'
 import { ref, computed, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
@@ -149,7 +150,7 @@ const material = ref(null)
 const loading = ref(false)
 
 const embed = computed(() => getEmbed(material.value?.link))
-const renderedContent = computed(() => renderMarkdown(material.value?.content))
+const renderedContent = computed(() => renderMarkdown(agencyWords(material.value?.content)))
 
 const adjacent = computed(() => curriculum.getAdjacent(materialId.value))
 const prevEntry = computed(() => adjacent.value.prev)

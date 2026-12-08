@@ -170,6 +170,7 @@
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue';
 import axios from 'axios';
+import { agencyWords } from '@/services/agencyWords';
 import { useSnackbar } from "vue3-snackbar";
 import { useAuthStore } from '../stores/auth';
 import Spinner from '@/components/Spinner.vue';
@@ -219,7 +220,7 @@ const checkTicketStatus = async () => {
     } catch (err) {
         snackbar.add({
             type: 'error',
-            text: err?.response?.data?.message || err.message || 'Ticket verification failed'
+            text: agencyWords(err?.response?.data?.message) || err.message || 'Ticket verification failed'
         })
     } finally {
         checking.value = false;
@@ -248,7 +249,7 @@ const cashoutTicket = async () => {
     } catch (err) {
         snackbar.add({
             type: 'error',
-            text: err?.response?.data?.message || err.message || 'Cashout failed'
+            text: agencyWords(err?.response?.data?.message) || err.message || 'Cashout failed'
         })
     } finally {
         cashoutProcessing.value = false;

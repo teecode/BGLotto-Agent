@@ -81,7 +81,7 @@
       </div>
 
       <div class="bg-white dark:bg-navy-800 rounded-3xl p-6 lg:p-8 shadow-sm border border-gray-100 dark:border-navy-700">
-        <h3 class="text-lg font-bold text-navy-700 dark:text-white mb-6">{{ currentQuestion.questionText }}</h3>
+        <h3 class="text-lg font-bold text-navy-700 dark:text-white mb-6">{{ agencyWords(currentQuestion.questionText) }}</h3>
 
         <div class="space-y-3">
           <button
@@ -93,7 +93,7 @@
             class="w-full text-left p-4 rounded-2xl border-2 transition-all flex items-center justify-between gap-3"
             :class="optionClasses(opt.id)"
           >
-            <span class="font-medium">{{ opt.text }}</span>
+            <span class="font-medium">{{ agencyWords(opt.text) }}</span>
             <svg v-if="revealed && opt.id === feedback?.correctOptionId" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="size-5 text-green-600 shrink-0">
               <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" />
             </svg>
@@ -108,7 +108,7 @@
           <p class="font-bold mb-1" :class="feedback?.isCorrect ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'">
             {{ feedback?.isCorrect ? 'Correct!' : 'Not quite.' }}
           </p>
-          <p class="text-sm text-navy-600 dark:text-navy-300 leading-relaxed">{{ feedback?.explanation }}</p>
+          <p class="text-sm text-navy-600 dark:text-navy-300 leading-relaxed">{{ agencyWords(feedback?.explanation) }}</p>
         </div>
 
         <div class="mt-6 flex justify-end">
@@ -182,6 +182,7 @@
 </template>
 
 <script setup>
+import { agencyWords } from '@/services/agencyWords'
 import { ref, computed, onMounted } from 'vue'
 import axios from 'axios'
 import { useSnackbar } from 'vue3-snackbar'

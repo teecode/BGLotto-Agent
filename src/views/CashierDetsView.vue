@@ -169,6 +169,7 @@
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue';
 import axios from 'axios';
+import { agencyWords } from '@/services/agencyWords';
 import { useSnackbar } from "vue3-snackbar";
 import { useAuthStore } from '../stores/auth';
 import logOut from '../services/logout';
@@ -336,7 +337,7 @@ const updateCashierPassword = async () => {
             });
         }
     } catch (err) {
-        passwordError.value = err?.response?.data?.message || `Failed to update password: ${err.message}`;
+        passwordError.value = agencyWords(err?.response?.data?.message) || `Failed to update password: ${err.message}`;
     } finally {
         passwordLoading.value = false;
     }

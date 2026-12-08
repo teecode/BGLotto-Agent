@@ -70,11 +70,11 @@
             <div class="flex items-start justify-between gap-3">
               <div class="min-w-0">
                 <div class="flex items-center gap-2 flex-wrap">
-                  <p class="font-bold text-navy-700 dark:text-white truncate">{{ n.title }}</p>
+                  <p class="font-bold text-navy-700 dark:text-white truncate">{{ agencyWords(n.title) }}</p>
                   <span :class="['text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full', typeBadge(n.type)]">{{ n.type }}</span>
                   <span v-if="!n.isRead" class="size-2 rounded-full bg-brand-500 shrink-0"></span>
                 </div>
-                <p class="text-sm text-navy-400 font-medium mt-1 line-clamp-2">{{ n.message }}</p>
+                <p class="text-sm text-navy-400 font-medium mt-1 line-clamp-2">{{ agencyWords(n.message) }}</p>
               </div>
               <span class="shrink-0 text-[11px] text-navy-400 font-medium whitespace-nowrap">{{ formatDate(n.createdAt) }}</span>
             </div>
@@ -114,7 +114,7 @@
               </div>
               <div>
                 <span :class="['text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full', typeBadge(selected.type)]">{{ selected.type }}</span>
-                <h3 class="text-lg font-bold text-navy-700 dark:text-white mt-1">{{ selected.title }}</h3>
+                <h3 class="text-lg font-bold text-navy-700 dark:text-white mt-1">{{ agencyWords(selected.title) }}</h3>
               </div>
             </div>
             <button @click="closeDetail" class="p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-navy-700 text-navy-400 transition-colors">
@@ -125,7 +125,7 @@
           </div>
 
           <div class="overflow-y-auto flex-1 min-h-0 mb-6 pr-2 -mr-2">
-            <p class="text-navy-600 dark:text-navy-300 leading-relaxed whitespace-pre-line">{{ selected.message }}</p>
+            <p class="text-navy-600 dark:text-navy-300 leading-relaxed whitespace-pre-line">{{ agencyWords(selected.message) }}</p>
           </div>
 
           <div class="pt-4 border-t border-gray-100 dark:border-navy-700 flex items-center justify-between gap-3 shrink-0">
@@ -165,6 +165,7 @@ import axios from 'axios'
 import { useSnackbar } from 'vue3-snackbar'
 import { useNotificationStore } from '@/stores/notifications'
 import { useAuthStore } from '@/stores/auth'
+import { agencyWords } from '@/services/agencyWords'
 import { format, formatDistanceToNow } from 'date-fns'
 
 const snackbar = useSnackbar()
