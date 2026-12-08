@@ -64,7 +64,7 @@
         </div>
         <div class="space-y-1">
           <p class="text-sm font-bold text-white dark:text-brand-400">Security Requirement</p>
-          <p class="text-xs text-navy-400 dark:text-navy-400">Ensure the winning ticket is physically present and valid before processing. Cashouts above shop limit will require admin approval.</p>
+          <p class="text-xs text-navy-400 dark:text-navy-400">Ensure the winning ticket is physically present and valid before processing. Cashouts above your agency's limit will require admin approval.</p>
         </div>
       </div>
     </div>

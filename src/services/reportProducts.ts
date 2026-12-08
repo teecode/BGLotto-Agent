@@ -110,7 +110,7 @@ export function buildFiguresFromSummary(rows: any[], product: ProductTabKey, sum
       { label: 'Net sales', value: moneyExact(net) },
       { label: 'Commission earned', value: moneyExact(commission) },
       { label: 'Prizes paid', value: moneyExact(paid), note: `${count(paidCount)} ticket${paidCount === 1 ? '' : 's'}` },
-      { label: 'Net payable', value: moneyExact(balance), negative: balance < 0, note: balance < 0 ? 'Company owes shop' : 'Due to MaxiLotto' },
+      { label: 'Net payable', value: moneyExact(balance), negative: balance < 0, note: balance < 0 ? 'Company owes agency' : 'Due to MaxiLotto' },
     ]
   }
 
@@ -131,7 +131,7 @@ export function buildFiguresFromSummary(rows: any[], product: ProductTabKey, sum
       { label: 'Net sales', value: moneyExact(net) },
       { label: 'Commission earned', value: moneyExact(commission) },
       { label: 'Prizes paid', value: moneyExact(paid), note: `${count(paidCount)} ticket${paidCount === 1 ? '' : 's'}` },
-      { label: 'Net payable', value: moneyExact(balance), negative: balance < 0, note: balance < 0 ? 'Company owes shop' : 'Due to MaxiLotto' },
+      { label: 'Net payable', value: moneyExact(balance), negative: balance < 0, note: balance < 0 ? 'Company owes agency' : 'Due to MaxiLotto' },
     ]
   }
 
@@ -140,6 +140,6 @@ export function buildFiguresFromSummary(rows: any[], product: ProductTabKey, sum
     { label: `${prefix} net sales`, value: moneyExact(net), note: 'After cancelled tickets' },
     { label: `${prefix} commission`, value: moneyExact(commission) },
     { label: `${prefix} prizes paid`, value: moneyExact(paid) },
-    { label: `${prefix} net payable`, value: moneyExact(balance), negative: balance < 0, note: balance < 0 ? 'Company owes shop' : 'Due to MaxiLotto' },
+    { label: `${prefix} net payable`, value: moneyExact(balance), negative: balance < 0, note: balance < 0 ? 'Company owes agency' : 'Due to MaxiLotto' },
   ]
 }

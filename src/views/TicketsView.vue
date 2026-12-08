@@ -5,7 +5,7 @@
       <div class="flex flex-col md:flex-row items-center justify-between gap-6">
         <div>
           <h2 class="text-2xl font-bold text-navy-700 dark:text-white">Ticket History</h2>
-          <p class="text-navy-400 font-medium">View and manage shop ticket records</p>
+          <p class="text-navy-400 font-medium">View and manage agency ticket records</p>
         </div>
         
         <div class="flex flex-wrap items-center gap-3 w-full md:w-auto">

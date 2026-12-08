@@ -279,7 +279,7 @@ const figures = computed(() => [
   { label: 'Net sales', value: moneyExact(stats.totalSales - stats.totalCancelled) },
   { label: 'Commission', value: moneyExact(stats.totalCommission) },
   { label: 'Claimed', value: moneyExact(stats.totalPaid), note: tickets(stats.totalClaimedCount) },
-  { label: 'Net payable', value: moneyExact(stats.totalNetBalance), negative: stats.totalNetBalance < 0, note: 'Negative = MaxiLotto owes shop' },
+  { label: 'Net payable', value: moneyExact(stats.totalNetBalance), negative: stats.totalNetBalance < 0, note: 'Negative = MaxiLotto owes agency' },
 ])
 
 // What is left of a game type's sales after its commission and the winnings paid on it

@@ -3,7 +3,7 @@
     <!-- Header Card -->
     <header class="bg-white dark:bg-navy-800 rounded-3xl p-6 shadow-sm border border-gray-100 dark:border-navy-700 w-full flex flex-col lg:flex-row lg:items-center justify-between gap-4">
       <div>
-        <h2 class="text-2xl font-bold text-navy-700 dark:text-white">Shop Statistics</h2>
+        <h2 class="text-2xl font-bold text-navy-700 dark:text-white">Agency Statistics</h2>
         <p class="mt-1 text-sm font-medium text-navy-400">
           Performance by cashier · {{ yesterday }} to {{ today }}
         </p>

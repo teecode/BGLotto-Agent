@@ -16,7 +16,7 @@
         <img class="mb-10 h-9 w-auto" src="@/assets/images/maxilotto.png" alt="MaxiLotto">
 
         <h1 class="text-3xl font-extrabold tracking-tight text-navy-700 dark:text-white">Agent sign in</h1>
-        <p class="mt-2 font-medium text-navy-400">Sign in to manage your shop.</p>
+        <p class="mt-2 font-medium text-navy-400">Sign in to manage your agency.</p>
 
         <!-- Why the agent is here, when it was not their own choice -->
         <div v-if="notice" class="mt-6 flex items-start gap-3 rounded-2xl border border-brand-100 bg-brand-50 p-4 text-sm font-medium text-navy-700 dark:border-brand-500/20 dark:bg-brand-500/10 dark:text-white" role="status">
@@ -88,7 +88,7 @@
       <img class="absolute inset-0 h-full w-full rotate-12 scale-150 object-cover opacity-40 mix-blend-overlay" src="@/assets/svg/bg.svg" alt="">
 
       <div class="relative z-10 flex h-full w-full flex-col justify-center p-16 xl:p-24">
-        <h2 class="max-w-md text-4xl font-extrabold leading-tight text-white">Your shop, in one place.</h2>
+        <h2 class="max-w-md text-4xl font-extrabold leading-tight text-white">Your agency, in one place.</h2>
         <ul class="mt-10 max-w-md space-y-6">
           <li v-for="point in points" :key="point.title" class="flex items-start gap-4">
             <span class="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-white/10 text-white">
@@ -135,9 +135,9 @@ const form = reactive({
 });
 
 const points: { icon: IconName; title: string; text: string }[] = [
-  { icon: 'trend', title: 'Sales and commission as they happen', text: 'See what your shop has sold and earned, by day, cashier and game.' },
+  { icon: 'trend', title: 'Sales and commission as they happen', text: 'See what your agency has sold and earned, by day, cashier and game.' },
   { icon: 'cash', title: 'Cash out winning tickets', text: 'Check a ticket and pay the winner in a few taps.' },
-  { icon: 'users', title: 'Keep an eye on cashiers and terminals', text: 'Reports for every cashier and every terminal in your shop.' },
+  { icon: 'users', title: 'Keep an eye on cashiers and terminals', text: 'Reports for every cashier and every terminal in your agency.' },
 ];
 
 // Where to go once signed in, when the agent was sent here from another page

@@ -54,7 +54,7 @@
           <p class="text-xs text-navy-400">
             Principal agent:
             <span class="font-bold text-navy-700 dark:text-white">{{ pct(clamp(rate590Total - rate590Cashier, 0, rate590Total)) }}</span>
-            (of {{ pct(rate590Total) }} shop rate)
+            (of {{ pct(rate590Total) }} agency rate)
           </p>
         </div>
 
@@ -77,7 +77,7 @@
           <p class="text-xs text-navy-400">
             Principal agent:
             <span class="font-bold text-navy-700 dark:text-white">{{ pct(clamp(rateAccumTotal - rateAccumCashier, 0, rateAccumTotal)) }}</span>
-            (of {{ pct(rateAccumTotal) }} shop rate)
+            (of {{ pct(rateAccumTotal) }} agency rate)
           </p>
         </div>
 
@@ -100,7 +100,7 @@
           <p class="text-xs text-navy-400">
             Principal agent:
             <span class="font-bold text-navy-700 dark:text-white">{{ pct(clamp(rateSureballTotal - rateSureballCashier, 0, rateSureballTotal)) }}</span>
-            (of {{ pct(rateSureballTotal) }} shop rate)
+            (of {{ pct(rateSureballTotal) }} agency rate)
           </p>
         </div>
       </div>

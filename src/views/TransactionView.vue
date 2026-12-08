@@ -5,7 +5,7 @@
       <div class="flex flex-col md:flex-row items-center justify-between gap-6">
         <div>
           <h2 class="text-2xl font-bold text-navy-700 dark:text-white">Wallet Transactions</h2>
-          <p class="text-navy-400 font-medium">Credits and debits in your shop wallet across any date range</p>
+          <p class="text-navy-400 font-medium">Credits and debits in your agency wallet across any date range</p>
         </div>
 
         <div class="flex items-center gap-4 w-full md:w-auto">

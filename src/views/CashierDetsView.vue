@@ -4,7 +4,7 @@
     <header class="bg-white dark:bg-navy-800 rounded-3xl p-6 shadow-sm border border-gray-100 dark:border-navy-700 w-full flex flex-col md:flex-row items-center justify-between gap-6">
       <div>
         <h2 class="text-2xl font-bold text-navy-700 dark:text-white">Cashier Management</h2>
-        <p class="text-navy-400 font-medium mt-1">View and manage your shop's cashiers</p>
+        <p class="text-navy-400 font-medium mt-1">View and manage your agency's cashiers</p>
       </div>
     </header>
 
@@ -196,7 +196,7 @@ let cashierTableHeader = reactive([
         key: "lastname"
     },
     {
-        label: "ShopName",
+        label: "Agency",
         key: "shopName"
     },
     {
@@ -212,7 +212,7 @@ let cashierTableHeader = reactive([
 let loading = ref(false);
 let totalData = ref(null);
 let totalPages = ref(0);
-// A shop's cashiers are shown as one list; the pager only appears past a hundred of them
+// An agency's cashiers are shown as one list; the pager only appears past a hundred of them
 let pageSize = ref(100);
 const page = ref(1);
 let showModal = ref(false);

@@ -98,7 +98,7 @@ const initials = computed(() => {
     const last = authStore.user?.lastName?.charAt(0) ?? '';
     return (first + last).toUpperCase() || 'A';
 });
-const shopLabel = computed(() => (authStore.user?.shopCode ? `Shop ${authStore.user.shopCode}` : 'Agent account'));
+const shopLabel = computed(() => (authStore.user?.shopCode ? `Agency ${authStore.user.shopCode}` : 'Agent account'));
 
 const close = () => emit('update:open', false);
 

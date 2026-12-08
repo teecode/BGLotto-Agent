@@ -73,9 +73,14 @@ const router = createRouter({
           component: () => import('../views/BonusLogView.vue')
         },
         {
-          path: 'shop-statistics',
+          path: 'agency-statistics',
           name: 'Statistics',
           component: () => import('../views/ShopStatisticsView.vue'),
+        },
+        // The page's old address, so bookmarks keep working
+        {
+          path: 'shop-statistics',
+          redirect: '/dashboard/agency-statistics',
         },
         {
           path: 'game-statistics',

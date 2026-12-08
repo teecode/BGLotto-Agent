@@ -5,7 +5,7 @@
     class="rounded-3xl border p-4 sm:p-5"
     :class="look.box"
     :role="look.urgent ? 'alert' : 'status'"
-    aria-label="Shop activity"
+    aria-label="Agency activity"
     :data-level="status.level"
   >
     <div class="flex items-start gap-3 sm:gap-4">

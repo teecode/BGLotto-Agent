@@ -5,7 +5,7 @@
       <div class="flex flex-col md:flex-row items-center justify-between gap-6">
         <div>
           <h2 class="text-2xl font-bold text-navy-700 dark:text-white">Wallet Withdrawals (Bank Payouts)</h2>
-          <p class="text-navy-400 font-medium">Withdraw funds from your shop wallet to your settlement bank account — distinct from customer ticket cashouts</p>
+          <p class="text-navy-400 font-medium">Withdraw funds from your agency wallet to your settlement bank account — distinct from customer ticket cashouts</p>
         </div>
         <button 
           @click="showModal = true"
@@ -103,7 +103,7 @@
                  </p>
                </div>
              </div>
-             <p class="text-xs text-navy-400 leading-relaxed">Your payout will be processed to the settlement bank account associated with your shop profile.</p>
+             <p class="text-xs text-navy-400 leading-relaxed">Your payout will be processed to the settlement bank account associated with your agency profile.</p>
           </div>
 
           <div class="space-y-2">
@@ -161,7 +161,7 @@ const shopBankSummary = ref('Settlement Account');
 
 const tableHeader = [
   { label: "Date", key: "requestedDate" },
-  { label: "ShopName", key: "shopName" },
+  { label: "Agency", key: "shopName" },
   { label: "Amount", key: "amount" },
   { label: "Account Name", key: "accountName" },
   { label: "Account Number", key: "accountNumber" },

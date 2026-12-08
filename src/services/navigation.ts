@@ -26,7 +26,7 @@ export const NAV_GROUPS: NavGroup[] = [
     links: [
       { title: 'Sure Balls', to: '/dashboard/sure-balls', icon: 'sparkles' },
       { title: 'Tickets', to: '/dashboard/tickets', icon: 'ticket' },
-      { title: 'Shop Statistics', to: '/dashboard/shop-statistics', icon: 'chart' },
+      { title: 'Agency Statistics', to: '/dashboard/agency-statistics', icon: 'chart' },
       { title: 'Game Statistics', to: '/dashboard/game-statistics', icon: 'grid' },
       { title: 'Terminal Statistics', to: '/dashboard/terminal-statistic', icon: 'device' },
       { title: 'Transactions', to: '/dashboard/transactions', icon: 'swap' },
@@ -51,7 +51,7 @@ export const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
-    title: 'Shop',
+    title: 'Agency',
     links: [
       { title: 'Agency Details', to: '/dashboard/agent-details', icon: 'shop' },
       { title: 'Notifications', to: '/dashboard/notifications', icon: 'bell' },

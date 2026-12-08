@@ -13,7 +13,7 @@
           </span>
         </div>
         <p class="mt-1 text-sm font-medium text-navy-400">
-          Plain summary of Sure Balls sales, commission, cashouts and live draw results for your shop.
+          Plain summary of Sure Balls sales, commission, cashouts and live draw results for your agency.
         </p>
       </div>
 
@@ -81,13 +81,13 @@
       </div>
     </section>
 
-    <!-- Plain-English Shop Statement (Waterfall) -->
+    <!-- Plain-English Agency Statement (Waterfall) -->
     <section class="card p-5 sm:p-6 space-y-5">
       <div class="flex flex-wrap items-baseline justify-between gap-2">
         <div>
           <h3 class="text-lg font-bold text-navy-700 dark:text-white">Your Sure Balls Statement</h3>
           <p class="text-sm text-navy-400">
-            How your shop balance is worked out for {{ fromDate }} to {{ toDate }}
+            How your agency balance is worked out for {{ fromDate }} to {{ toDate }}
           </p>
         </div>
         <span class="rounded-lg bg-brand-50 px-3 py-1 text-xs font-bold text-brand-600 dark:bg-brand-900/20 dark:text-brand-300">
@@ -146,7 +146,7 @@
             <p class="text-[11px] font-bold uppercase tracking-wider opacity-80">6. Net Payable</p>
             <p class="tabular mt-1 text-xl font-bold">{{ moneyExact(report.netPayableToCompany) }}</p>
             <p class="mt-1 text-xs opacity-85">
-              {{ report.netPayableToCompany < 0 ? 'MaxiLotto owes your shop' : 'Due from shop after comm. & payouts' }}
+              {{ report.netPayableToCompany < 0 ? 'MaxiLotto owes your agency' : 'Due from agency after comm. & payouts' }}
             </p>
           </div>
         </div>
@@ -158,12 +158,12 @@
         >
           <div class="flex flex-wrap items-center gap-4">
             <span v-if="report.unclaimedAmount > 0" class="font-semibold text-amber-900 dark:text-amber-200">
-              Won &amp; Unclaimed at your shop:
+              Won &amp; Unclaimed at your agency:
               <strong class="tabular">{{ moneyExact(report.unclaimedAmount) }}</strong>
               ({{ count(Math.max(0, report.wonTickets - report.paidTickets)) }} ticket{{ Math.max(0, report.wonTickets - report.paidTickets) === 1 ? '' : 's' }} waiting for customer cashout)
             </span>
             <span v-if="report.jackpotWonAmount > 0" class="font-semibold text-emerald-800 dark:text-emerald-300">
-              Jackpot Won in Shop: <strong class="tabular">{{ moneyExact(report.jackpotWonAmount) }}</strong>
+              Jackpot Won at Agency: <strong class="tabular">{{ moneyExact(report.jackpotWonAmount) }}</strong>
             </span>
           </div>
           <RouterLink to="/dashboard/cashout" class="font-bold text-amber-800 underline dark:text-amber-200">
@@ -178,8 +178,8 @@
       <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <SegmentedControl v-model="activeTab" :options="TABS" label="Sure Balls view" />
         <p class="text-xs font-medium text-navy-400">
-          <template v-if="activeTab === 'days'">Daily summary of Sure Balls sales in your shop</template>
-          <template v-else-if="activeTab === 'rounds'">Individual 10-minute rounds where your shop booked tickets</template>
+          <template v-if="activeTab === 'days'">Daily summary of Sure Balls sales at your agency</template>
+          <template v-else-if="activeTab === 'rounds'">Individual 10-minute rounds where your agency booked tickets</template>
           <template v-else>Official Sure Balls draw results for verification with customers</template>
         </p>
       </div>
@@ -187,7 +187,7 @@
       <!-- Daily Breakdown -->
       <div v-if="activeTab === 'days'" class="overflow-x-auto">
         <div v-if="!report?.byDay?.length" class="py-10 text-center text-sm font-medium text-navy-400">
-          No Sure Balls tickets booked in your shop between {{ fromDate }} and {{ toDate }}.
+          No Sure Balls tickets booked at your agency between {{ fromDate }} and {{ toDate }}.
         </div>
         <table v-else class="w-full min-w-[720px] text-sm">
           <thead>
@@ -226,7 +226,7 @@
       <!-- Round Breakdown -->
       <div v-else-if="activeTab === 'rounds'" class="overflow-x-auto">
         <div v-if="!report?.byRound?.length" class="py-10 text-center text-sm font-medium text-navy-400">
-          No Sure Balls rounds with shop bets in this date range.
+          No Sure Balls rounds with agency bets in this date range.
         </div>
         <table v-else class="w-full min-w-[780px] text-sm">
           <thead>

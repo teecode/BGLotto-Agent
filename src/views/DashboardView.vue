@@ -23,7 +23,7 @@
       </div>
     </header>
 
-    <!-- Days without sales before the shop is closed (hidden while MaxiLotto has the rule off) -->
+    <!-- Days without sales before the agency is closed (hidden while MaxiLotto has the rule off) -->
     <ShopActivityCard />
 
     <!-- Terminals at risk of being taken back -->
@@ -118,7 +118,7 @@
           :previous="loaded && previous.paid ? moneyExact(previous.paid) : ''"
           :trend="days.map((day) => day.paid)"
           :loading="!loaded && !error"
-          hint="Winning tickets claimed and paid in your shop"
+          hint="Winning tickets claimed and paid at your agency"
         >
           <span class="tabular">
             {{ count(current.paidCount) }} {{ current.paidCount === 1 ? 'ticket' : 'tickets' }} paid
@@ -132,9 +132,9 @@
           :previous="loaded && previous.balance ? moneyExact(previous.balance) : ''"
           :trend="days.map((day) => day.balance)"
           :loading="!loaded && !error"
-          hint="Net sales minus your commission and prizes paid in shop"
+          hint="Net sales minus your commission and prizes paid at your agency"
         >
-          <span>{{ current.balance < 0 ? 'MaxiLotto owes your shop' : 'Net sales − commission − prizes paid' }}</span>
+          <span>{{ current.balance < 0 ? 'MaxiLotto owes your agency' : 'Net sales − commission − prizes paid' }}</span>
         </StatTile>
       </div>
     </div>
@@ -303,7 +303,7 @@
           <h2 class="text-lg font-bold text-navy-700 dark:text-white">Daily figures</h2>
           <p class="mt-0.5 text-sm text-navy-400">{{ trendIsLast7Days ? 'The last 7 days, newest first' : 'Each day of the selected period, newest first' }}</p>
         </div>
-        <RouterLink to="/dashboard/shop-statistics" class="btn-quiet shrink-0 py-2">Shop statistics</RouterLink>
+        <RouterLink to="/dashboard/agency-statistics" class="btn-quiet shrink-0 py-2">Agency statistics</RouterLink>
       </div>
       <span v-if="!loaded" class="skeleton h-40 w-full"></span>
       <div v-else class="max-h-[26rem] overflow-auto">
@@ -336,7 +336,7 @@
 
     <!-- What cashiers have been doing -->
     <section class="card p-5 sm:p-6">
-      <h2 class="text-lg font-bold text-navy-700 dark:text-white">Recent shop activity</h2>
+      <h2 class="text-lg font-bold text-navy-700 dark:text-white">Recent agency activity</h2>
       <p class="mb-4 mt-0.5 text-sm text-navy-400">The latest actions by your cashiers</p>
 
       <div v-if="activitiesLoading" class="space-y-3" aria-hidden="true">
@@ -717,7 +717,7 @@ const fetchGamesResult = async () => {
   }
 }
 
-// ---- Shop activity and terminals ----
+// ---- Agency activity and terminals ----
 
 const activities = ref<any[]>([])
 const activitiesLoading = ref(true)
