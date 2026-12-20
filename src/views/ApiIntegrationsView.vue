@@ -571,7 +571,9 @@
           <tbody class="divide-y divide-gray-100 dark:divide-navy-700">
             <tr v-for="c in customers.data" :key="c.id">
               <td class="py-3 pr-4">
-                <p class="font-semibold text-navy-700 dark:text-white">{{ c.firstName }} {{ c.lastName }} (#{{ c.id }})</p>
+                <button type="button" class="text-left font-semibold text-navy-700 hover:text-brand-600 hover:underline dark:text-white dark:hover:text-brand-300" @click="inspectCustomer(c.id)">
+                  {{ c.firstName }} {{ c.lastName }} (#{{ c.id }})
+                </button>
                 <p class="text-xs text-navy-400">{{ c.email }}</p>
               </td>
               <td class="py-3 pr-4 font-mono text-xs text-navy-500">{{ c.externalReference || '—' }}</td>
@@ -583,7 +585,14 @@
                   {{ c.status }}
                 </span>
               </td>
-              <td class="py-3 text-right">
+              <td class="py-3 text-right space-x-2 whitespace-nowrap">
+                <button
+                  type="button"
+                  class="rounded-lg bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-700 hover:bg-brand-100 dark:bg-brand-500/20 dark:text-brand-300"
+                  @click="trackCustomerTickets(c)"
+                >
+                  View Tickets
+                </button>
                 <button
                   type="button"
                   class="rounded-lg px-2.5 py-1 text-xs font-semibold"
@@ -599,22 +608,57 @@
             </tr>
           </tbody>
         </table>
+        <div v-if="customers.total > customers.pageSize" class="mt-3 flex items-center justify-between border-t border-gray-100 pt-3 text-xs text-navy-500 dark:border-navy-700">
+          <span>Page {{ customers.page }} · {{ customers.total }} customer(s)</span>
+          <div class="flex gap-2">
+            <button type="button" class="rounded-lg border border-gray-200 px-2.5 py-1 font-semibold disabled:opacity-40 dark:border-navy-600" :disabled="customers.page <= 1" @click="loadCustomers(customers.page - 1)">Previous</button>
+            <button type="button" class="rounded-lg border border-gray-200 px-2.5 py-1 font-semibold disabled:opacity-40 dark:border-navy-600" :disabled="!customers.hasMore" @click="loadCustomers(customers.page + 1)">Next</button>
+          </div>
+        </div>
       </div>
     </div>
 
     <!-- ======================== TAB 5: TICKETS ======================== -->
     <div v-else-if="view && activeTab === 'tickets'" class="space-y-4">
-      <div class="flex flex-wrap items-center gap-2 rounded-2xl border border-gray-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-        <select v-model="ticketFilter.status" class="rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm dark:border-navy-600 dark:bg-navy-900 dark:text-white" @change="loadTickets(1)">
-          <option value="">All statuses</option>
-          <option value="pending">Pending</option>
-          <option value="won">Won</option>
-          <option value="lost">Lost</option>
-          <option value="cancelled">Cancelled</option>
-        </select>
-        <input v-model="ticketFilter.from" type="date" class="rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm dark:border-navy-600 dark:bg-navy-900 dark:text-white" />
-        <input v-model="ticketFilter.to" type="date" class="rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm dark:border-navy-600 dark:bg-navy-900 dark:text-white" />
-        <button type="button" class="rounded-xl bg-brand-500 px-3.5 py-2 text-sm font-semibold text-white hover:bg-brand-600" @click="loadTickets(1)">Search</button>
+      <div class="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-gray-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
+        <div class="flex flex-wrap items-center gap-2">
+          <input
+            v-model="ticketFilter.apiCustomerId"
+            type="text"
+            inputmode="numeric"
+            placeholder="API Customer ID"
+            class="w-40 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm dark:border-navy-600 dark:bg-navy-900 dark:text-white"
+            @keydown.enter="loadTickets(1)"
+          />
+          <select v-model="ticketFilter.status" class="rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm dark:border-navy-600 dark:bg-navy-900 dark:text-white" @change="loadTickets(1)">
+            <option value="">All statuses</option>
+            <option value="pending">Pending</option>
+            <option value="won">Won</option>
+            <option value="lost">Lost</option>
+            <option value="cancelled">Cancelled</option>
+          </select>
+          <input v-model="ticketFilter.from" type="date" class="rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm dark:border-navy-600 dark:bg-navy-900 dark:text-white" />
+          <input v-model="ticketFilter.to" type="date" class="rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm dark:border-navy-600 dark:bg-navy-900 dark:text-white" />
+          <button type="button" class="rounded-xl bg-brand-500 px-3.5 py-2 text-sm font-semibold text-white hover:bg-brand-600" @click="loadTickets(1)">Search</button>
+        </div>
+
+        <router-link
+          :to="{ name: 'Tickets', query: { apiOnly: '1', ...(ticketFilter.apiCustomerId ? { apiCustomerId: ticketFilter.apiCustomerId } : {}) } }"
+          class="rounded-xl border border-gray-200 px-3 py-2 text-xs font-semibold text-navy-600 hover:bg-gray-50 dark:border-navy-600 dark:text-navy-200"
+        >
+          Open in Ticket History →
+        </router-link>
+      </div>
+
+      <div
+        v-if="ticketFilter.apiCustomerId"
+        class="flex items-center justify-between rounded-xl border border-brand-200 bg-brand-50 px-3.5 py-2 text-xs text-brand-800 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-200"
+      >
+        <span>
+          Tracking tickets for API customer:
+          <strong>{{ ticketFilter.customerLabel || `#${ticketFilter.apiCustomerId}` }}</strong>
+        </span>
+        <button type="button" class="font-semibold underline" @click="clearTrackedCustomer">Show all API tickets</button>
       </div>
 
       <div class="overflow-x-auto rounded-2xl border border-gray-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
@@ -623,11 +667,12 @@
             <tr class="border-b border-gray-100 text-xs uppercase text-navy-400 dark:border-navy-700">
               <th class="py-2 pr-4">Ticket</th>
               <th class="py-2 pr-4">Game</th>
-              <th class="py-2 pr-4">Customer</th>
+              <th class="py-2 pr-4">API Customer</th>
               <th class="py-2 pr-4 text-right">Stake</th>
               <th class="py-2 pr-4 text-right">Comm.</th>
               <th class="py-2 pr-4 text-right">Won</th>
               <th class="py-2 pr-4">Status</th>
+              <th class="py-2 text-right">Details</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-gray-100 dark:divide-navy-700">
@@ -637,7 +682,18 @@
                 <p v-if="t.reference" class="font-mono text-[11px] text-navy-400">{{ t.reference }}</p>
               </td>
               <td class="py-3 pr-4 text-xs">{{ t.game }} ({{ t.drawDate }})</td>
-              <td class="py-3 pr-4 text-xs">{{ t.customer?.name || `#${t.customer?.id ?? '—'}` }}</td>
+              <td class="py-3 pr-4 text-xs">
+                <button
+                  v-if="t.customer"
+                  type="button"
+                  class="text-left font-semibold text-brand-600 hover:underline dark:text-brand-300"
+                  @click="trackCustomerBySummary(t.customer)"
+                >
+                  {{ t.customer.name || `Customer #${t.customer.id}` }}
+                  <span v-if="t.customer.externalReference" class="block font-mono text-[11px] text-navy-400">{{ t.customer.externalReference }}</span>
+                </button>
+                <span v-else class="text-navy-400">—</span>
+              </td>
               <td class="py-3 pr-4 text-right font-semibold">{{ money(t.stake) }}</td>
               <td class="py-3 pr-4 text-right text-xs text-emerald-600 dark:text-emerald-400">{{ money(t.commission) }}</td>
               <td class="py-3 pr-4 text-right font-semibold">{{ t.wonAmount > 0 ? money(t.wonAmount) : '—' }}</td>
@@ -646,12 +702,24 @@
                   {{ t.status }}{{ t.status === 'won' ? (t.paid ? ' · Paid' : ' · Unpaid') : '' }}
                 </span>
               </td>
+              <td class="py-3 text-right">
+                <button type="button" class="text-xs font-semibold text-brand-600 hover:underline dark:text-brand-300" @click="inspectTicket(t.ticketId)">
+                  Inspect
+                </button>
+              </td>
             </tr>
             <tr v-if="!tickets.data.length">
-              <td colspan="7" class="py-8 text-center text-sm text-navy-400">No API tickets found for this filter.</td>
+              <td colspan="8" class="py-8 text-center text-sm text-navy-400">No API tickets found for this filter.</td>
             </tr>
           </tbody>
         </table>
+        <div v-if="tickets.total > tickets.pageSize" class="mt-3 flex items-center justify-between border-t border-gray-100 pt-3 text-xs text-navy-500 dark:border-navy-700">
+          <span>Page {{ tickets.page }} · {{ tickets.total }} ticket(s)</span>
+          <div class="flex gap-2">
+            <button type="button" class="rounded-lg border border-gray-200 px-2.5 py-1 font-semibold disabled:opacity-40 dark:border-navy-600" :disabled="tickets.page <= 1" @click="loadTickets(tickets.page - 1)">Previous</button>
+            <button type="button" class="rounded-lg border border-gray-200 px-2.5 py-1 font-semibold disabled:opacity-40 dark:border-navy-600" :disabled="!tickets.hasMore" @click="loadTickets(tickets.page + 1)">Next</button>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -979,6 +1047,107 @@
         </div>
       </div>
     </div>
+
+    <!-- API Customer Detail Modal -->
+    <div v-if="customerDetail" class="fixed inset-0 z-50 flex items-center justify-center bg-navy-900/60 p-4 backdrop-blur-sm">
+      <div class="max-h-[85vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl dark:bg-navy-800 space-y-4">
+        <div class="flex items-start justify-between">
+          <div>
+            <h3 class="text-lg font-bold text-navy-700 dark:text-white">{{ customerDetail.firstName }} {{ customerDetail.lastName }} (#{{ customerDetail.id }})</h3>
+            <p class="text-xs text-navy-400">{{ customerDetail.email }} <span v-if="customerDetail.phone">· {{ customerDetail.phone }}</span></p>
+            <p v-if="customerDetail.externalReference" class="font-mono text-xs text-navy-500 mt-0.5">External Ref: {{ customerDetail.externalReference }}</p>
+          </div>
+          <button type="button" class="text-sm font-semibold text-navy-400 hover:text-navy-700" @click="customerDetail = null">Close</button>
+        </div>
+        <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div class="rounded-xl bg-gray-50 p-3 dark:bg-navy-900/60">
+            <p class="text-[11px] uppercase text-navy-400">Tickets</p>
+            <p class="text-base font-bold text-navy-700 dark:text-white">{{ customerDetail.totals.tickets }}</p>
+          </div>
+          <div class="rounded-xl bg-gray-50 p-3 dark:bg-navy-900/60">
+            <p class="text-[11px] uppercase text-navy-400">Staked</p>
+            <p class="text-base font-bold text-navy-700 dark:text-white">{{ money(customerDetail.totals.staked) }}</p>
+          </div>
+          <div class="rounded-xl bg-gray-50 p-3 dark:bg-navy-900/60">
+            <p class="text-[11px] uppercase text-navy-400">Won</p>
+            <p class="text-base font-bold text-emerald-600 dark:text-emerald-400">{{ money(customerDetail.totals.won) }}</p>
+          </div>
+          <div class="rounded-xl bg-gray-50 p-3 dark:bg-navy-900/60">
+            <p class="text-[11px] uppercase text-navy-400">Shop Comm.</p>
+            <p class="text-base font-bold text-brand-600 dark:text-brand-300">{{ money(customerDetail.totals.commission) }}</p>
+          </div>
+        </div>
+        <div class="flex items-center justify-between pt-2">
+          <span class="text-xs text-navy-400">Registered: {{ fmtDate(customerDetail.createdAt) }}</span>
+          <button
+            type="button"
+            class="rounded-xl bg-brand-500 px-4 py-2 text-xs font-semibold text-white hover:bg-brand-600"
+            @click="trackCustomerTickets(customerDetail); customerDetail = null"
+          >
+            View Customer Tickets
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- API Ticket Detail Modal -->
+    <div v-if="ticketDetail" class="fixed inset-0 z-50 flex items-center justify-center bg-navy-900/60 p-4 backdrop-blur-sm">
+      <div class="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl dark:bg-navy-800 space-y-4">
+        <div class="flex items-start justify-between">
+          <div>
+            <h3 class="text-lg font-bold text-navy-700 dark:text-white">Ticket #{{ ticketDetail.ticketId }} · {{ ticketDetail.game }}</h3>
+            <p class="text-xs text-navy-400">
+              Customer: <strong>{{ ticketDetail.customer?.name || `#${ticketDetail.customer?.id ?? '—'}` }}</strong>
+              <span v-if="ticketDetail.customer?.externalReference" class="font-mono"> ({{ ticketDetail.customer.externalReference }})</span>
+              <span v-if="ticketDetail.reference" class="font-mono"> · Ref: {{ ticketDetail.reference }}</span>
+            </p>
+          </div>
+          <button type="button" class="text-sm font-semibold text-navy-400 hover:text-navy-700" @click="ticketDetail = null">Close</button>
+        </div>
+        <div class="grid grid-cols-2 gap-3 sm:grid-cols-4 text-xs">
+          <div class="rounded-xl bg-gray-50 p-3 dark:bg-navy-900/60">
+            <p class="text-navy-400 uppercase">Stake</p>
+            <p class="text-sm font-bold text-navy-700 dark:text-white">{{ money(ticketDetail.stake) }}</p>
+          </div>
+          <div class="rounded-xl bg-gray-50 p-3 dark:bg-navy-900/60">
+            <p class="text-navy-400 uppercase">Commission</p>
+            <p class="text-sm font-bold text-emerald-600 dark:text-emerald-400">{{ money(ticketDetail.commission) }}</p>
+          </div>
+          <div class="rounded-xl bg-gray-50 p-3 dark:bg-navy-900/60">
+            <p class="text-navy-400 uppercase">Won</p>
+            <p class="text-sm font-bold text-navy-700 dark:text-white">{{ money(ticketDetail.wonAmount) }}</p>
+          </div>
+          <div class="rounded-xl bg-gray-50 p-3 dark:bg-navy-900/60">
+            <p class="text-navy-400 uppercase">Status</p>
+            <p class="text-sm font-bold uppercase text-navy-700 dark:text-white">{{ ticketDetail.status }}{{ ticketDetail.paid ? ' (Paid)' : '' }}</p>
+          </div>
+        </div>
+        <div v-if="ticketDetail.result?.winning?.length" class="rounded-xl bg-emerald-50 p-3 text-xs text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-200">
+          Winning Balls: <strong class="font-mono">{{ ticketDetail.result.winning.join(' - ') }}</strong>
+          <span v-if="ticketDetail.result.machine?.length" class="ml-3">Machine: <strong class="font-mono">{{ ticketDetail.result.machine.join(' - ') }}</strong></span>
+        </div>
+        <table class="w-full text-left text-xs">
+          <thead>
+            <tr class="border-b border-gray-100 uppercase text-navy-400 dark:border-navy-700">
+              <th class="py-1.5 pr-3">Bet Type</th>
+              <th class="py-1.5 pr-3">Numbers</th>
+              <th class="py-1.5 pr-3">Set</th>
+              <th class="py-1.5 pr-3 text-right">Stake</th>
+              <th class="py-1.5 text-right">Won</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-gray-100 dark:divide-navy-700">
+            <tr v-for="(b, idx) in ticketDetail.bets" :key="idx">
+              <td class="py-2 pr-3 font-semibold">{{ b.betType }} ({{ b.lines }}L)</td>
+              <td class="py-2 pr-3 font-mono">{{ b.numbers.join(', ') }}<span v-if="b.againstNumbers?.length"> / {{ b.againstNumbers.join(', ') }}</span></td>
+              <td class="py-2 pr-3 uppercase">{{ b.drawSet }}</td>
+              <td class="py-2 pr-3 text-right">{{ money(b.stake) }}</td>
+              <td class="py-2 text-right font-semibold">{{ b.wonAmount > 0 ? money(b.wonAmount) : '—' }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -993,7 +1162,9 @@ import {
   type ShopApiKeyCreated,
   type ShopApiWebhookEventDetail,
   type ShopApiWebhookEventView,
+  type ShopIntegrationCustomerDetail,
   type ShopIntegrationPage,
+  type ShopIntegrationTicket,
   type ShopIntegrationTicketSummary,
 } from '@/services/apiAccess'
 
@@ -1036,9 +1207,11 @@ const deliveryDetail = ref<ShopApiWebhookEventDetail | null>(null)
 
 const custFilter = reactive({ search: '', status: '' })
 const customers = ref<ShopIntegrationPage<ShopApiCustomerRow>>({ data: [], page: 1, pageSize: 25, total: 0, hasMore: false })
+const customerDetail = ref<ShopIntegrationCustomerDetail | null>(null)
 
-const ticketFilter = reactive({ status: '', from: '', to: '' })
+const ticketFilter = reactive({ status: '', from: '', to: '', apiCustomerId: '', customerLabel: '' })
 const tickets = ref<ShopIntegrationPage<ShopIntegrationTicketSummary>>({ data: [], page: 1, pageSize: 25, total: 0, hasMore: false })
+const ticketDetail = ref<ShopIntegrationTicket | null>(null)
 
 const audit = ref<ShopIntegrationPage<ShopApiAuditEntryView>>({ data: [], page: 1, pageSize: 25, total: 0, hasMore: false })
 
@@ -1439,7 +1612,50 @@ const downloadCustomersCsv = async () => {
 
 const loadTickets = async (page: number) => {
   try {
-    tickets.value = await agencyApiAccess.listTickets({ ...ticketFilter, page, pageSize: 25 })
+    const parsedId = Number(ticketFilter.apiCustomerId)
+    tickets.value = await agencyApiAccess.listTickets({
+      status: ticketFilter.status || undefined,
+      from: ticketFilter.from || undefined,
+      to: ticketFilter.to || undefined,
+      apiCustomerId: Number.isInteger(parsedId) && parsedId > 0 ? parsedId : undefined,
+      page,
+      pageSize: 25,
+    })
+  } catch (err) {
+    notify('error', errMsg(err))
+  }
+}
+
+const inspectCustomer = async (id: number) => {
+  try {
+    customerDetail.value = await agencyApiAccess.getCustomer(id)
+  } catch (err) {
+    notify('error', errMsg(err))
+  }
+}
+
+const trackCustomerTickets = async (c: ShopApiCustomerRow) => {
+  ticketFilter.apiCustomerId = String(c.id)
+  ticketFilter.customerLabel = `${c.firstName} ${c.lastName} (#${c.id})${c.externalReference ? ` · ${c.externalReference}` : ''}`
+  activeTab.value = 'tickets'
+  await loadTickets(1)
+}
+
+const trackCustomerBySummary = async (c: NonNullable<ShopIntegrationTicketSummary['customer']>) => {
+  ticketFilter.apiCustomerId = String(c.id)
+  ticketFilter.customerLabel = `${c.name || 'Customer'} (#${c.id})${c.externalReference ? ` · ${c.externalReference}` : ''}`
+  await loadTickets(1)
+}
+
+const clearTrackedCustomer = async () => {
+  ticketFilter.apiCustomerId = ''
+  ticketFilter.customerLabel = ''
+  await loadTickets(1)
+}
+
+const inspectTicket = async (ticketId: number) => {
+  try {
+    ticketDetail.value = await agencyApiAccess.getTicket(ticketId)
   } catch (err) {
     notify('error', errMsg(err))
   }

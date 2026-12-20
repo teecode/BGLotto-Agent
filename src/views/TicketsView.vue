@@ -60,6 +60,31 @@
               </option>
             </select>
           </div>
+
+          <div v-if="showApiTools" class="min-w-[180px]">
+            <input
+              v-model.trim="apiSearchQuery"
+              type="search"
+              placeholder="API Player (name/email/ref)"
+              aria-label="Search by API player"
+              class="w-full px-3.5 py-2.5 bg-gray-50 dark:bg-navy-900 border-none rounded-xl text-sm text-navy-700 dark:text-white focus:ring-2 focus:ring-brand-500/20 transition-all outline-none"
+            />
+          </div>
+
+          <label v-if="showApiTools" class="inline-flex items-center gap-2 px-3 py-2 bg-gray-50 dark:bg-navy-900 rounded-xl text-xs font-semibold text-navy-700 dark:text-white cursor-pointer">
+            <input v-model="apiOnlyFilter" type="checkbox" class="rounded border-gray-300 text-brand-500 focus:ring-brand-500" />
+            <span>API only</span>
+          </label>
+
+          <button
+            v-if="apiCustomerIdFilter"
+            type="button"
+            class="inline-flex items-center gap-1 rounded-xl bg-brand-50 px-3 py-2 text-xs font-semibold text-brand-700 hover:bg-brand-100 dark:bg-brand-500/20 dark:text-brand-300"
+            @click="clearApiCustomerFilter"
+          >
+            <span>Customer #{{ apiCustomerIdFilter }}</span>
+            <span>×</span>
+          </button>
           
           <div>
             <date-picker 
@@ -141,6 +166,20 @@
           <span class="font-mono text-xs text-navy-500 dark:text-navy-300">{{ terminalSerial || '—' }}</span>
         </template>
 
+        <template #item-playedBy="item">
+          <div class="space-y-1">
+            <span class="text-sm font-medium text-navy-700 dark:text-navy-100">{{ item.playedBy || '—' }}</span>
+            <button
+              v-if="item.apiCustomerId"
+              type="button"
+              class="block rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-semibold text-brand-700 hover:bg-brand-100 dark:bg-brand-500/20 dark:text-brand-300"
+              @click.stop="filterByApiCustomer(item)"
+            >
+              API · {{ item.apiCustomerName || `#${item.apiCustomerId}` }}
+            </button>
+          </div>
+        </template>
+
 
 
         <template #item-view="item">
@@ -194,6 +233,11 @@
                  Draw: {{ format(new Date(ticketDetails.ticketDrawTime), 'dd MMM yyyy, hh:mm a') }}
                </p>
                <p class="text-xs text-navy-500 dark:text-navy-400 font-mono mt-1">Cashier: {{ ticketDetails.playedBy }}</p>
+               <p v-if="ticketDetails.apiCustomerId" class="text-xs font-semibold text-brand-600 dark:text-brand-300 font-mono mt-1">
+                 API Player: {{ ticketDetails.apiCustomerName || `#${ticketDetails.apiCustomerId}` }}
+                 <span v-if="ticketDetails.apiCustomerExternalReference"> ({{ ticketDetails.apiCustomerExternalReference }})</span>
+                 <span v-if="Number(ticketDetails.commission) > 0"> · Comm: {{ moneyExact(ticketDetails.commission) }}</span>
+               </p>
                <p v-if="ticketDetails.sureballJackpotCode" class="text-xs font-extrabold text-amber-600 font-mono mt-1">
                  Jackpot Code: {{ ticketDetails.sureballJackpotCode }}
                  <span v-if="ticketDetails.sureballJackpotWonAmount"> (Won {{ moneyExact(ticketDetails.sureballJackpotWonAmount) }})</span>
@@ -304,6 +348,10 @@ let selectedCashier = ref("");
 const selectedProduct = ref(initialProduct === 'sureballs' ? '3' : '');
 const selectedStatus = ref("");
 const ticketIdQuery = ref("");
+const apiCustomerIdFilter = ref(String(route.query.apiCustomerId || ''));
+const apiOnlyFilter = ref(route.query.apiOnly === '1' || !!route.query.apiCustomerId);
+const apiSearchQuery = ref(String(route.query.apiSearch || ''));
+const showApiTools = computed(() => Boolean(authStore.user?.hasApiAccess || apiOnlyFilter.value || apiCustomerIdFilter.value || apiSearchQuery.value));
 let error = ref(false);
 let showModal = ref(false);
 let ticketDetails = ref([]);
@@ -399,6 +447,9 @@ const fetchTickets = async () => {
     if (selectedCashier.value) params.set('CustomerId', String(selectedCashier.value));
     if (selectedProduct.value) params.set('TicketType', selectedProduct.value);
     if (selectedStatus.value) params.set('TicketStatus', selectedStatus.value);
+    if (apiOnlyFilter.value) params.set('ApiOnly', 'true');
+    if (apiCustomerIdFilter.value && /^\d+$/.test(apiCustomerIdFilter.value)) params.set('ApiCustomerId', apiCustomerIdFilter.value);
+    if (apiSearchQuery.value) params.set('ApiSearch', apiSearchQuery.value);
     params.set('Page', String(page.value));
     params.set('PageSize', String(pageSize.value));
 
@@ -456,6 +507,18 @@ const updatePage = (next) => {
     page.value = next;
 };
 
+const filterByApiCustomer = (item) => {
+    if (!item?.apiCustomerId) return;
+    apiOnlyFilter.value = true;
+    apiCustomerIdFilter.value = String(item.apiCustomerId);
+    apiSearchQuery.value = '';
+};
+
+const clearApiCustomerFilter = () => {
+    apiCustomerIdFilter.value = '';
+    apiSearchQuery.value = '';
+};
+
 // Tickets are loaded by the watchEffect below, which also runs once straight away
 onMounted(() => {
     fetchCasheirs();
@@ -463,7 +526,7 @@ onMounted(() => {
 
 // Another filter starts again from the first page. Declared before the watchEffect
 // so the page is already back at 1 when the tickets are asked for.
-watch([today, selectedCashier, selectedProduct, selectedStatus, ticketIdQuery], () => {
+watch([today, selectedCashier, selectedProduct, selectedStatus, ticketIdQuery, apiOnlyFilter, apiCustomerIdFilter, apiSearchQuery], () => {
     page.value = 1;
 });
 

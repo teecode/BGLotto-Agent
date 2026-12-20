@@ -148,6 +148,19 @@ export interface ShopApiCustomerRow {
   }
 }
 
+export interface ShopIntegrationCustomerDetail extends ShopApiCustomerRow {
+  from: string
+  to: string
+  rangeTotals: {
+    tickets: number
+    staked: number
+    won: number
+    commission: number
+    net: number
+    lastPlayedAt?: string | null
+  }
+}
+
 export interface ShopIntegrationTicketSummary {
   ticketId: number
   reference?: string | null
@@ -283,6 +296,13 @@ export const agencyApiAccess = {
 
   async listCustomers(params: Record<string, unknown>): Promise<ShopIntegrationPage<ShopApiCustomerRow>> {
     const { data } = await axios.get<ShopIntegrationPage<ShopApiCustomerRow>>(`${BASE}/customers`, { params })
+    return data
+  },
+
+  async getCustomer(apiCustomerId: number, from?: string, to?: string): Promise<ShopIntegrationCustomerDetail> {
+    const { data } = await axios.get<ShopIntegrationCustomerDetail>(`${BASE}/customers/${apiCustomerId}`, {
+      params: { from: from || undefined, to: to || undefined },
+    })
     return data
   },
 
