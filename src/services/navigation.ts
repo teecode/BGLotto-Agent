@@ -9,6 +9,7 @@ export interface NavLink {
   title: string
   to: string
   icon: IconName
+  requiresApiAccess?: boolean
 }
 
 export interface NavGroup {
@@ -54,6 +55,7 @@ export const NAV_GROUPS: NavGroup[] = [
     title: 'Agency',
     links: [
       { title: 'Agency Details', to: '/dashboard/agent-details', icon: 'shop' },
+      { title: 'API Integrations', to: '/dashboard/api-integrations', icon: 'code', requiresApiAccess: true },
       { title: 'Notifications', to: '/dashboard/notifications', icon: 'bell' },
       { title: 'Maxi University', to: '/dashboard/maxi-university', icon: 'book' },
     ],

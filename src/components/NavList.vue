@@ -3,7 +3,7 @@
     <template v-for="group in NAV_GROUPS" :key="group.title || 'top'">
       <p v-if="group.title" class="eyebrow px-3 pb-1 pt-3.5">{{ group.title }}</p>
       <RouterLink
-        v-for="link in group.links"
+        v-for="link in visibleLinks(group.links)"
         :key="link.to"
         :to="link.to"
         :aria-current="isActive(link, route.path) ? 'page' : undefined"
@@ -36,7 +36,8 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import AppIcon from './AppIcon.vue'
-import { NAV_GROUPS, isActive } from '@/services/navigation'
+import { NAV_GROUPS, isActive, type NavLink } from '@/services/navigation'
+import { useAuthStore } from '@/stores/auth'
 import { useNotificationStore } from '@/stores/notifications'
 
 defineProps<{
@@ -46,8 +47,12 @@ defineProps<{
 const emit = defineEmits<{ navigate: [] }>()
 
 const route = useRoute()
+const auth = useAuthStore()
 const notifications = useNotificationStore()
 const unread = computed(() => notifications.unreadCount)
+
+const visibleLinks = (links: NavLink[]) =>
+  links.filter((link) => !link.requiresApiAccess || Boolean(auth.user?.hasApiAccess))
 
 // On a short screen the menu scrolls; the current page's entry is kept in view.
 // The scroll position is set directly: scrollIntoView() would also move the place

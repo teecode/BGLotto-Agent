@@ -113,6 +113,11 @@ const router = createRouter({
           component: () => import('../views/CashoutView.vue')
         },
         {
+          path: 'api-integrations',
+          name: 'ApiIntegrations',
+          component: () => import('../views/ApiIntegrationsView.vue')
+        },
+        {
           path : 'terminal-statistic',
           name : 'TerminalStatistic',
           component: () => import('../views/TerminalStatisticView.vue')
