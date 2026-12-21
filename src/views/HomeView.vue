@@ -20,6 +20,7 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import { useAuthStore } from '@/stores/auth';
 import { useNotificationStore } from '@/stores/notifications';
+import { agencyApiAccess } from '@/services/apiAccess';
 import SideNavigation from '../components/SideNavigation.vue';
 import TopBar from '../components/TopBar.vue';
 import BottomTabs from '../components/BottomTabs.vue';
@@ -29,13 +30,30 @@ const menuOpen = ref(false);
 const authStore = useAuthStore();
 const notificationStore = useNotificationStore();
 
-const refreshUnread = () => {
-    if (document.visibilityState === 'visible') {
-        notificationStore.fetchUnreadCount(Number(authStore.user?.shopId ?? 0));
+/**
+ * Whether the API Integrations entry shows. The sign-in answer carries hasApiAccess, but MaxiLotto can switch
+ * API access on or off at any time, so it is asked again here. An agency that was switched off keeps the entry,
+ * to read its history. A failed check leaves the menu as it was.
+ */
+const refreshApiAccess = async () => {
+    try {
+        const res = await agencyApiAccess.status();
+        if (authStore.user?.hasApiAccess !== res.showMenu || authStore.user?.apiAccessStatus !== res.status) {
+            authStore.user = { ...authStore.user, hasApiAccess: res.showMenu, apiAccessStatus: res.status };
+        }
+    } catch {
+        // Older API without the status call, or offline: keep what sign-in said
     }
 };
 
-// The unread badge is checked on arrival and again whenever the agent comes back to this tab
+const refreshUnread = () => {
+    if (document.visibilityState === 'visible') {
+        notificationStore.fetchUnreadCount(Number(authStore.user?.shopId ?? 0));
+        refreshApiAccess();
+    }
+};
+
+// The unread badge and the API menu entry are checked on arrival and again whenever the agent comes back to this tab
 onMounted(() => {
     refreshUnread();
     document.addEventListener('visibilitychange', refreshUnread);

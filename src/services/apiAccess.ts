@@ -148,17 +148,18 @@ export interface ShopApiCustomerRow {
   }
 }
 
-export interface ShopIntegrationCustomerDetail extends ShopApiCustomerRow {
-  from: string
-  to: string
-  rangeTotals: {
-    tickets: number
-    staked: number
-    won: number
-    commission: number
-    net: number
-    lastPlayedAt?: string | null
-  }
+/** GET customers/{id}: the customer with totals for the from–to asked for (all time when none is given) */
+export interface ShopIntegrationCustomerDetail {
+  id: number
+  firstName: string
+  lastName: string
+  email: string
+  phone?: string | null
+  externalReference?: string | null
+  status: string
+  createdAt: string
+  updatedAt: string
+  totals: ShopApiCustomerRow['totals']
 }
 
 export interface ShopIntegrationTicketSummary {
@@ -214,12 +215,37 @@ export interface ShopApiAuditEntryView {
   note?: string | null
 }
 
-const BASE = 'api/v1/agency/api-access'
+export interface ShopApiStatus {
+  /** 'active', 'inactive' (switched off by MaxiLotto, history still readable) or 'none' */
+  status: 'active' | 'inactive' | 'none' | string
+  showMenu: boolean
+}
 
-// Separate un-intercepted axios instance for the interactive Partner API Playground
-// so sending partner bearer tokens never conflicts with the AgencyWeb user session token.
+/**
+ * The app's API address already ends in /api/v1 (VITE_APP_API_URL), so the agency endpoints are relative to it.
+ * Writing 'api/v1/agency/...' here made every call go to /api/v1/api/v1/... and fail with 404.
+ */
+const BASE = 'agency/api-access'
+
+/**
+ * Where the partner API lives: the same host as the agency web's API, without /api/v1, e.g.
+ * https://shopapi.maxilotto.ng. Partner calls are made to `${apiRoot()}/api/integration/v1/...`.
+ */
+export function apiRoot(): string {
+  const configured = String(import.meta.env.VITE_APP_API_URL || '').trim()
+  if (!configured) return window.location.origin
+  return configured.replace(/\/+$/, '').replace(/\/api\/v1$/i, '')
+}
+
+/** The partner API's base address, shown in the docs and used by the test console */
+export function partnerApiBase(): string {
+  return `${apiRoot()}/api/integration/v1`
+}
+
+// Separate un-intercepted axios instance for the test console, so a partner bearer token never mixes with the
+// agency web's own session token. It talks to the partner API's host, not to /api/v1.
 const playgroundHttp = axios.create({
-  baseURL: import.meta.env.VITE_APP_API_URL,
+  baseURL: apiRoot(),
   validateStatus: () => true,
 })
 
@@ -229,13 +255,20 @@ export const agencyApiAccess = {
     return data
   },
 
+  /** Cheap check for the menu, made on every visit so a switch in Retail Admin shows without signing in again */
+  async status(): Promise<ShopApiStatus> {
+    const { data } = await axios.get<ShopApiStatus>(`${BASE}/status`)
+    return data
+  },
+
   async myIp(): Promise<string> {
     const { data } = await axios.get<{ ip: string }>(`${BASE}/my-ip`)
     return data?.ip ?? ''
   },
 
+  // Settings are saved with POST: IIS on the production servers refuses PUT.
   async updateAllowedIps(allowedIps: string[]): Promise<ShopApiAccessView> {
-    const { data } = await axios.put<ShopApiAccessView>(`${BASE}/allowed-ips`, { allowedIps })
+    const { data } = await axios.post<ShopApiAccessView>(`${BASE}/allowed-ips`, { allowedIps })
     return data
   },
 
@@ -250,7 +283,7 @@ export const agencyApiAccess = {
   },
 
   async setWebhook(url: string | null): Promise<{ view: ShopApiAccessView; secret?: ShopApiWebhookSecretCreated | null }> {
-    const { data } = await axios.put<{ view: ShopApiAccessView; secret?: ShopApiWebhookSecretCreated | null }>(`${BASE}/webhook`, { url })
+    const { data } = await axios.post<{ view: ShopApiAccessView; secret?: ShopApiWebhookSecretCreated | null }>(`${BASE}/webhook`, { url })
     return data
   },
 
@@ -265,12 +298,12 @@ export const agencyApiAccess = {
   },
 
   async setEmail(email: string | null): Promise<ShopApiAccessView> {
-    const { data } = await axios.put<ShopApiAccessView>(`${BASE}/email`, { email })
+    const { data } = await axios.post<ShopApiAccessView>(`${BASE}/email`, { email })
     return data
   },
 
   async setLowBalanceAlert(amount: number | null): Promise<ShopApiAccessView> {
-    const { data } = await axios.put<ShopApiAccessView>(`${BASE}/low-balance-alert`, { amount })
+    const { data } = await axios.post<ShopApiAccessView>(`${BASE}/low-balance-alert`, { amount })
     return data
   },
 
@@ -311,15 +344,7 @@ export const agencyApiAccess = {
     return data
   },
 
-  async blockCustomer(id: number, reason?: string): Promise<ShopApiCustomerRow> {
-    const { data } = await axios.post<ShopApiCustomerRow>(`${BASE}/customers/${id}/block`, { reason })
-    return data
-  },
-
-  async unblockCustomer(id: number, reason?: string): Promise<ShopApiCustomerRow> {
-    const { data } = await axios.post<ShopApiCustomerRow>(`${BASE}/customers/${id}/unblock`, { reason })
-    return data
-  },
+  // No block/unblock: an agency manages its own customers on its own side; MaxiLotto staff can block from Retail Admin.
 
   async listTickets(params: Record<string, unknown>): Promise<ShopIntegrationPage<ShopIntegrationTicketSummary>> {
     const { data } = await axios.get<ShopIntegrationPage<ShopIntegrationTicketSummary>>(`${BASE}/tickets`, { params })
@@ -337,7 +362,7 @@ export const agencyApiAccess = {
   },
 
   async runPlaygroundAttempt(opts: {
-    method: 'GET' | 'POST' | 'PUT'
+    method: 'GET' | 'POST'
     path: string
     token?: string
     body?: unknown

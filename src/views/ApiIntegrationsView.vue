@@ -8,12 +8,9 @@
           <span v-if="view" class="rounded-full px-2.5 py-0.5 text-xs font-semibold" :class="statusClass(view.status)">
             {{ statusLabel(view.status) }}
           </span>
-          <span v-if="view?.apiTerminalSerial" class="rounded-md bg-navy-50 px-2 py-0.5 font-mono text-xs text-navy-600 dark:bg-navy-700 dark:text-navy-200">
-            {{ view.apiTerminalSerial }}
-          </span>
         </div>
         <p class="mt-0.5 text-sm text-navy-400">
-          Manage your betshop's Express Forecast Partner API keys, IP whitelist, webhooks, retries, documentation, and live test attempts.
+          Connect your own website or app to MaxiLotto: keys, webhooks, your API customers and tickets, and the full documentation.
         </p>
       </div>
 
@@ -21,14 +18,14 @@
         type="button"
         class="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-sm font-semibold text-navy-600 transition hover:bg-gray-50 dark:border-navy-600 dark:bg-navy-800 dark:text-navy-200 dark:hover:bg-navy-700"
         :disabled="loading"
-        @click="loadOverview"
+        @click="refreshAll"
       >
         <AppIcon name="refresh" class="size-4" :class="{ 'animate-spin': loading }" />
         Refresh
       </button>
     </div>
 
-    <!-- Banner alert for non-active API access -->
+    <!-- Not switched on / switched off -->
     <div
       v-if="view && view.status !== 'active'"
       class="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"
@@ -36,21 +33,22 @@
       <AppIcon name="warning" class="mt-0.5 size-5 shrink-0 text-amber-600 dark:text-amber-400" />
       <div>
         <p class="font-semibold">
-          {{ view.status === 'none' ? 'Partner API access is not enabled yet' : 'Partner API access is currently disabled' }}
+          {{ view.status === 'none' ? 'API access is not switched on for your agency' : 'MaxiLotto has switched your API access off' }}
         </p>
         <p class="mt-0.5 opacity-90">
-          {{
-            view.deactivatedReason
-              ? `Reason: ${view.deactivatedReason}`
-              : 'Contact MaxiLotto Operations to activate API access for your betshop.'
-          }}
+          <template v-if="view.status === 'none'">Ask your MaxiLotto account manager to switch it on.</template>
+          <template v-else>
+            {{ view.deactivatedReason ? `Reason: ${agencyWords(view.deactivatedReason)}. ` : '' }}API calls are refused until it is switched on again. Your
+            customers, tickets, deliveries and history stay readable here.
+          </template>
         </p>
       </div>
     </div>
 
-    <!-- Toast / Feedback -->
+    <!-- Feedback -->
     <div
       v-if="feedback"
+      role="status"
       class="flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm"
       :class="
         feedback.type === 'error'
@@ -63,11 +61,13 @@
     </div>
 
     <!-- Tabs -->
-    <div class="flex gap-1 overflow-x-auto rounded-2xl border border-gray-100 bg-white p-1.5 shadow-sm dark:border-navy-700 dark:bg-navy-800">
+    <div role="tablist" class="flex gap-1 overflow-x-auto rounded-2xl border border-gray-100 bg-white p-1.5 shadow-sm dark:border-navy-700 dark:bg-navy-800">
       <button
         v-for="t in tabs"
         :key="t.id"
         type="button"
+        role="tab"
+        :aria-selected="activeTab === t.id"
         class="inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold transition"
         :class="
           activeTab === t.id
@@ -78,231 +78,208 @@
       >
         <AppIcon :name="t.icon" class="size-4" />
         {{ t.label }}
+        <span v-if="t.id === 'webhooks' && failedEvents > 0" class="rounded-full bg-red-500 px-1.5 text-[10px] font-bold text-white">{{ failedEvents }}</span>
       </button>
     </div>
 
-    <!-- Loading skeleton -->
     <div v-if="loading && !view" class="rounded-2xl border border-gray-100 bg-white p-8 text-center text-sm text-navy-400 dark:border-navy-700 dark:bg-navy-800">
-      Loading API integration workspace…
+      Loading your API workspace…
     </div>
 
-    <!-- ======================== TAB 1: OVERVIEW ======================== -->
-    <div v-else-if="view && activeTab === 'overview'" class="space-y-5">
+    <div v-else-if="!view" class="rounded-2xl border border-gray-100 bg-white p-8 text-center text-sm text-navy-400 dark:border-navy-700 dark:bg-navy-800">
+      Your API details could not be loaded.
+      <button type="button" class="ml-1 font-semibold text-brand-600 underline dark:text-brand-300" @click="refreshAll">Try again</button>
+    </div>
+
+    <!-- ======================== OVERVIEW ======================== -->
+    <div v-else-if="activeTab === 'overview'" class="space-y-5">
       <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div class="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-          <p class="eyebrow">Shop Wallet Balance</p>
+        <div class="card-box">
+          <p class="eyebrow">Agency wallet</p>
           <p class="mt-2 text-2xl font-bold text-navy-700 dark:text-white">{{ money(view.money?.balance ?? 0) }}</p>
           <p class="mt-1 text-xs text-navy-400">Available to play: {{ money(view.money?.availableToPlay ?? 0) }}</p>
         </div>
-
-        <div class="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-          <p class="eyebrow">Credit Limit</p>
+        <div class="card-box">
+          <p class="eyebrow">Credit limit</p>
           <p class="mt-2 text-2xl font-bold text-navy-700 dark:text-white">{{ money(view.money?.creditLimit ?? 0) }}</p>
-          <p class="mt-1 text-xs" :class="view.money?.overCreditLimit ? 'text-red-500 font-semibold' : 'text-navy-400'">
-            Used: {{ money(view.money?.creditUsed ?? 0) }}
-          </p>
+          <p class="mt-1 text-xs" :class="view.money?.overCreditLimit ? 'font-semibold text-red-500' : 'text-navy-400'">Used: {{ money(view.money?.creditUsed ?? 0) }}</p>
         </div>
-
-        <div class="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-          <p class="eyebrow">Today's API Volume</p>
+        <div class="card-box">
+          <p class="eyebrow">Staked through the API today</p>
           <p class="mt-2 text-2xl font-bold text-navy-700 dark:text-white">{{ money(view.money?.stakedToday ?? 0) }}</p>
           <p class="mt-1 text-xs text-emerald-600 dark:text-emerald-400">Commission: {{ money(view.money?.commissionToday ?? 0) }}</p>
         </div>
-
-        <div class="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-          <p class="eyebrow">API Players</p>
-          <p class="mt-2 text-2xl font-bold text-navy-700 dark:text-white">{{ view.apiCustomers.toLocaleString() }}</p>
+        <div class="card-box">
+          <p class="eyebrow">This month</p>
+          <p class="mt-2 text-2xl font-bold text-navy-700 dark:text-white">{{ money(view.money?.stakedThisMonth ?? 0) }}</p>
           <p class="mt-1 text-xs text-navy-400">
-            Active keys: {{ view.keys.filter((k) => k.active).length }} / {{ view.maxKeys }}
+            Won {{ money(view.money?.wonThisMonth ?? 0) }} · commission {{ money(view.money?.commissionThisMonth ?? 0) }}
           </p>
+        </div>
+      </div>
+
+      <div class="grid gap-5 lg:grid-cols-3">
+        <!-- Getting started -->
+        <div class="card-box lg:col-span-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-base font-bold text-navy-700 dark:text-white">Getting started</h2>
+            <span class="text-xs font-semibold text-navy-400">{{ setupDone }} of {{ setupSteps.length }} done</span>
+          </div>
+          <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-gray-100 dark:bg-navy-700">
+            <div class="h-full rounded-full bg-emerald-500 transition-all" :style="{ width: `${(setupDone / setupSteps.length) * 100}%` }"></div>
+          </div>
+          <ul class="mt-4 divide-y divide-gray-100 dark:divide-navy-700">
+            <li v-for="s in setupSteps" :key="s.text" class="flex items-center gap-3 py-2.5">
+              <span
+                class="flex size-6 shrink-0 items-center justify-center rounded-full"
+                :class="s.done ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-gray-100 text-navy-300 dark:bg-navy-700'"
+              >
+                <AppIcon :name="s.done ? 'check' : 'clock'" class="size-3.5" />
+              </span>
+              <div class="min-w-0 flex-1">
+                <p class="text-sm font-semibold" :class="s.done ? 'text-navy-700 dark:text-white' : 'text-navy-600 dark:text-navy-200'">
+                  {{ s.text }}<span v-if="s.optional" class="ml-1 text-xs font-normal text-navy-400">(recommended)</span>
+                </p>
+                <p class="text-xs text-navy-400">{{ s.hint }}</p>
+              </div>
+              <button
+                v-if="!s.done && s.tab"
+                type="button"
+                class="shrink-0 rounded-lg bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-700 hover:bg-brand-100 dark:bg-brand-500/20 dark:text-brand-300"
+                @click="switchTab(s.tab)"
+              >
+                {{ s.action }}
+              </button>
+            </li>
+          </ul>
+        </div>
+
+        <!-- Webhook health -->
+        <div class="card-box">
+          <h2 class="text-base font-bold text-navy-700 dark:text-white">Webhooks</h2>
+          <dl class="mt-3 space-y-2.5 text-sm">
+            <div>
+              <dt class="text-xs text-navy-400">Address</dt>
+              <dd class="break-all font-mono text-xs font-semibold text-navy-700 dark:text-white">{{ view.webhookUrl || 'Not set' }}</dd>
+            </div>
+            <div class="flex justify-between">
+              <dt class="text-navy-400">Health</dt>
+              <dd class="font-semibold" :class="webhookHealth.cls">{{ webhookHealth.text }}</dd>
+            </div>
+            <div class="flex justify-between">
+              <dt class="text-navy-400">Failed events (30 days)</dt>
+              <dd class="font-semibold" :class="failedEvents > 0 ? 'text-red-600 dark:text-red-400' : 'text-navy-700 dark:text-white'">{{ failedEvents }}</dd>
+            </div>
+            <div class="flex justify-between">
+              <dt class="text-navy-400">Events you receive</dt>
+              <dd class="font-semibold text-navy-700 dark:text-white">{{ receivedEvents.length }} of {{ API_EVENTS.length }}</dd>
+            </div>
+            <div class="flex justify-between">
+              <dt class="text-navy-400">Notices go to</dt>
+              <dd class="truncate pl-3 font-semibold text-navy-700 dark:text-white">{{ view.noticesGoTo }}</dd>
+            </div>
+          </dl>
+          <div class="mt-4 flex flex-wrap gap-2">
+            <button type="button" class="rounded-xl bg-brand-500 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-600" @click="switchTab('webhooks')">
+              See deliveries
+            </button>
+            <button
+              type="button"
+              class="rounded-xl border border-gray-200 px-3 py-1.5 text-xs font-semibold text-navy-600 hover:bg-gray-50 disabled:opacity-50 dark:border-navy-600 dark:text-navy-200 dark:hover:bg-navy-700"
+              :disabled="!view.webhookUrl || view.status !== 'active'"
+              @click="sendTestWebhook"
+            >
+              Send a test event
+            </button>
+          </div>
         </div>
       </div>
 
       <div class="grid gap-5 lg:grid-cols-2">
-        <!-- Shop & Commission terms -->
-        <div class="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-          <h2 class="text-base font-bold text-navy-700 dark:text-white">Betshop Profile & Commercial Terms</h2>
-          <dl class="mt-4 divide-y divide-gray-100 text-sm dark:divide-navy-700">
-            <div class="flex justify-between py-2.5">
-              <dt class="text-navy-400">Betshop</dt>
-              <dd class="font-semibold text-navy-700 dark:text-white">{{ view.shopName }} ({{ view.shopCode }})</dd>
+        <div class="card-box">
+          <h2 class="text-base font-bold text-navy-700 dark:text-white">Your agency and terms</h2>
+          <dl class="mt-3 divide-y divide-gray-100 text-sm dark:divide-navy-700">
+            <div class="flex justify-between gap-3 py-2.5">
+              <dt class="text-navy-400">Agency</dt>
+              <dd class="text-right font-semibold text-navy-700 dark:text-white">{{ view.shopName }} ({{ view.shopCode }})</dd>
             </div>
-            <div class="flex justify-between py-2.5">
-              <dt class="text-navy-400">Principal Agent</dt>
-              <dd class="font-mono text-navy-700 dark:text-white">{{ view.principalAgentUsername }} (#{{ view.principalAgentCustomerId }})</dd>
+            <div class="flex justify-between gap-3 py-2.5">
+              <dt class="text-navy-400">Principal agent</dt>
+              <dd class="text-right font-mono text-navy-700 dark:text-white">{{ view.principalAgentUsername }}</dd>
             </div>
-            <div class="flex justify-between py-2.5">
-              <dt class="text-navy-400">Virtual API Terminal</dt>
-              <dd class="font-mono text-navy-700 dark:text-white">{{ view.apiTerminalSerial || 'Created on activation' }}</dd>
+            <div class="flex justify-between gap-3 py-2.5">
+              <dt class="text-navy-400">API terminal</dt>
+              <dd class="text-right font-mono text-navy-700 dark:text-white">{{ view.apiTerminalSerial || 'Made with your first ticket' }}</dd>
             </div>
-            <div class="flex justify-between py-2.5">
-              <dt class="text-navy-400">5/90 Singles Commission</dt>
-              <dd class="font-semibold text-emerald-600 dark:text-emerald-400">{{ view.commissions.lotto590Percent }}%</dd>
+            <div class="flex justify-between gap-3 py-2.5">
+              <dt class="text-navy-400">Commission</dt>
+              <dd class="text-right font-semibold text-emerald-600 dark:text-emerald-400">
+                {{ view.commissions.lotto590Percent }}% on 5/90 · {{ view.commissions.accumulatorPercent }}% on accumulators
+              </dd>
             </div>
-            <div class="flex justify-between py-2.5">
-              <dt class="text-navy-400">Accumulator Commission</dt>
-              <dd class="font-semibold text-emerald-600 dark:text-emerald-400">{{ view.commissions.accumulatorPercent }}%</dd>
+            <div v-if="view.virtualAccount?.accountNumber" class="flex justify-between gap-3 py-2.5">
+              <dt class="text-navy-400">Fund your wallet at</dt>
+              <dd class="text-right font-mono font-semibold text-navy-700 dark:text-white">{{ view.virtualAccount.bank }} · {{ view.virtualAccount.accountNumber }}</dd>
             </div>
-            <div v-if="view.virtualAccount?.accountNumber" class="flex justify-between py-2.5">
-              <dt class="text-navy-400">Funding Virtual Account</dt>
-              <dd class="font-mono font-semibold text-navy-700 dark:text-white">{{ view.virtualAccount.bank }} · {{ view.virtualAccount.accountNumber }}</dd>
+            <div v-if="view.activatedAt" class="flex justify-between gap-3 py-2.5">
+              <dt class="text-navy-400">Switched on</dt>
+              <dd class="text-right text-navy-700 dark:text-white">{{ fmtDate(view.activatedAt) }}</dd>
             </div>
           </dl>
         </div>
 
-        <!-- Permissions & Security Summary -->
-        <div class="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-          <h2 class="text-base font-bold text-navy-700 dark:text-white">Permissions & Security Controls</h2>
-          <div class="mt-4 grid grid-cols-2 gap-2.5 text-sm">
-            <div class="rounded-xl bg-gray-50 p-3 dark:bg-navy-700/60">
-              <p class="text-xs text-navy-400">Auto-Settle Winnings (RD1)</p>
-              <p class="mt-1 font-semibold" :class="view.permissions?.autoSettleWinningsToWallet ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600'">
-                {{ view.permissions?.autoSettleWinningsToWallet ? 'ON (Auto-credit to wallet)' : 'OFF (Manual /cashout)' }}
-              </p>
-            </div>
-            <div class="rounded-xl bg-gray-50 p-3 dark:bg-navy-700/60">
-              <p class="text-xs text-navy-400">Ticket Cancellation</p>
-              <p class="mt-1 font-semibold text-navy-700 dark:text-white">
-                {{ view.permissions?.cancel ? `${view.permissions.cancelWindowMinutes} min window` : 'Disabled' }}
-              </p>
-            </div>
-            <div class="rounded-xl bg-gray-50 p-3 dark:bg-navy-700/60">
-              <p class="text-xs text-navy-400">IP Whitelist</p>
-              <p class="mt-1 font-semibold text-navy-700 dark:text-white">
-                {{ view.allowedIps.length ? `${view.allowedIps.length} rule(s) enforced` : 'Open (any IP)' }}
-              </p>
-            </div>
-            <div class="rounded-xl bg-gray-50 p-3 dark:bg-navy-700/60">
-              <p class="text-xs text-navy-400">Rate Limit & Token TTL</p>
-              <p class="mt-1 font-semibold text-navy-700 dark:text-white">{{ view.requestsPerMinute }} req/min · {{ view.tokenMinutes }}m JWT</p>
+        <div class="card-box">
+          <h2 class="text-base font-bold text-navy-700 dark:text-white">What MaxiLotto allows you</h2>
+          <div class="mt-3 grid grid-cols-2 gap-2.5 text-sm">
+            <div v-for="p in allowances" :key="p.label" class="rounded-xl bg-gray-50 p-3 dark:bg-navy-700/60">
+              <p class="text-xs text-navy-400">{{ p.label }}</p>
+              <p class="mt-1 font-semibold" :class="p.on ? 'text-navy-700 dark:text-white' : 'text-navy-400'">{{ p.value }}</p>
             </div>
           </div>
-
-          <div class="mt-4 flex flex-wrap gap-2">
-            <button
-              type="button"
-              class="rounded-xl bg-brand-500 px-3.5 py-2 text-xs font-semibold text-white hover:bg-brand-600"
-              @click="switchTab('settings')"
-            >
-              Manage Keys & IPs
-            </button>
-            <button
-              type="button"
-              class="rounded-xl border border-gray-200 px-3.5 py-2 text-xs font-semibold text-navy-600 hover:bg-gray-50 dark:border-navy-600 dark:text-navy-200 dark:hover:bg-navy-700"
-              @click="switchTab('docs')"
-            >
-              Open Docs & Initiate Attempts
-            </button>
-          </div>
+          <p class="mt-3 text-xs text-navy-400">To change any of these, ask your MaxiLotto account manager.</p>
         </div>
       </div>
     </div>
 
-    <!-- ======================== TAB 2: SETTINGS & IP WHITELIST ======================== -->
-    <div v-else-if="view && activeTab === 'settings'" class="space-y-6">
-      <!-- IP Whitelisting -->
-      <div class="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-        <div class="flex flex-wrap items-start justify-between gap-3">
+    <!-- ======================== KEYS & WEBHOOK ======================== -->
+    <div v-else-if="activeTab === 'settings'" class="space-y-6">
+      <!-- API keys -->
+      <div class="card-box">
+        <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 class="text-base font-bold text-navy-700 dark:text-white">IP Whitelisting</h2>
+            <h2 class="text-base font-bold text-navy-700 dark:text-white">API keys</h2>
             <p class="mt-0.5 text-sm text-navy-400">
-              Restrict API login and requests to your servers. Supports IPv4, IPv6, and CIDR ranges (e.g. <code class="font-mono">102.89.10.25</code> or <code class="font-mono">102.89.10.0/24</code>). Leave empty to allow any IP.
+              Your server logs in with a key and its secret. Up to {{ view.maxKeys }} active keys; the secret is shown only once, when the key is made.
             </p>
           </div>
           <button
             type="button"
-            class="inline-flex items-center gap-1.5 rounded-xl border border-brand-200 bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-700 hover:bg-brand-100 dark:border-brand-500/30 dark:bg-brand-500/15 dark:text-brand-300"
-            @click="addMyCurrentIp"
-          >
-            <AppIcon name="globe" class="size-4" />
-            Add my current IP{{ detectedIp ? ` (${detectedIp})` : '' }}
-          </button>
-        </div>
-
-        <div class="mt-4 flex flex-wrap gap-2">
-          <input
-            v-model="newIpInput"
-            type="text"
-            placeholder="e.g. 197.210.55.12 or 197.210.55.0/24"
-            class="min-w-[260px] flex-1 rounded-xl border border-gray-200 bg-white px-3.5 py-2 font-mono text-sm text-navy-700 focus:border-brand-500 focus:outline-none dark:border-navy-600 dark:bg-navy-900 dark:text-white"
-            @keydown.enter.prevent="appendIp"
-          />
-          <button
-            type="button"
-            class="rounded-xl border border-gray-200 px-4 py-2 text-sm font-semibold text-navy-700 hover:bg-gray-50 dark:border-navy-600 dark:text-white dark:hover:bg-navy-700"
-            @click="appendIp"
-          >
-            Add IP
-          </button>
-          <button
-            type="button"
-            class="rounded-xl bg-brand-500 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-600 disabled:opacity-50"
-            :disabled="savingIps"
-            @click="saveAllowedIps"
-          >
-            {{ savingIps ? 'Saving…' : 'Save Whitelist' }}
-          </button>
-        </div>
-
-        <div v-if="ipDraft.length" class="mt-3 flex flex-wrap gap-2">
-          <span
-            v-for="(ip, idx) in ipDraft"
-            :key="ip"
-            class="inline-flex items-center gap-2 rounded-lg bg-navy-50 px-3 py-1.5 font-mono text-xs font-semibold text-navy-700 dark:bg-navy-700 dark:text-navy-100"
-          >
-            {{ ip }}
-            <button type="button" class="text-navy-400 hover:text-red-500" aria-label="Remove IP" @click="ipDraft.splice(idx, 1)">×</button>
-          </span>
-          <button
-            type="button"
-            class="rounded-lg px-2.5 py-1 text-xs font-semibold text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/10"
-            @click="ipDraft = []"
-          >
-            Clear all
-          </button>
-        </div>
-        <p v-else class="mt-3 text-xs text-navy-400">No IPs in draft — saving will allow API calls from any public IP.</p>
-      </div>
-
-      <!-- API Keys -->
-      <div class="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 class="text-base font-bold text-navy-700 dark:text-white">API Keys</h2>
-            <p class="mt-0.5 text-sm text-navy-400">You can keep up to {{ view.maxKeys }} active keys. Secrets are shown only once at creation.</p>
-          </div>
-          <button
-            type="button"
             class="inline-flex items-center gap-1.5 rounded-xl bg-brand-500 px-3.5 py-2 text-sm font-semibold text-white hover:bg-brand-600 disabled:opacity-50"
-            :disabled="view.status !== 'active' || view.keys.filter((k) => k.active).length >= view.maxKeys"
-            @click="showCreateKeyModal = true"
+            :disabled="view.status !== 'active' || activeKeys >= view.maxKeys"
+            @click="openKeyModal"
           >
             <AppIcon name="key" class="size-4" />
-            New API Key
+            New API key
           </button>
         </div>
 
         <div v-if="createdKey" class="mt-4 rounded-xl border border-emerald-300 bg-emerald-50 p-4 dark:border-emerald-500/40 dark:bg-emerald-500/10">
           <div class="flex items-center justify-between gap-2">
-            <p class="text-sm font-bold text-emerald-800 dark:text-emerald-200">Copy your new API credentials now — the secret cannot be viewed again</p>
+            <p class="text-sm font-bold text-emerald-800 dark:text-emerald-200">Copy the secret now: it cannot be shown again</p>
             <button type="button" class="text-xs font-semibold text-emerald-700 underline" @click="createdKey = null">Hide</button>
           </div>
           <div class="mt-3 grid gap-2 sm:grid-cols-2">
-            <div class="rounded-lg bg-white p-2.5 font-mono text-xs dark:bg-navy-900">
-              <span class="text-navy-400">apiKey:</span>
-              <span class="ml-1.5 select-all font-semibold text-navy-800 dark:text-white">{{ createdKey.keyId }}</span>
+            <div class="flex items-center justify-between gap-2 rounded-lg bg-white p-2.5 font-mono text-xs dark:bg-navy-900">
+              <span><span class="text-navy-400">apiKey</span> <span class="select-all font-semibold text-navy-800 dark:text-white">{{ createdKey.keyId }}</span></span>
+              <button type="button" class="font-sans font-semibold text-brand-600" @click="copy(createdKey.keyId)">Copy</button>
             </div>
-            <div class="rounded-lg bg-white p-2.5 font-mono text-xs dark:bg-navy-900">
-              <span class="text-navy-400">apiSecret:</span>
-              <span class="ml-1.5 select-all font-semibold text-navy-800 dark:text-white">{{ createdKey.secret }}</span>
+            <div class="flex items-center justify-between gap-2 rounded-lg bg-white p-2.5 font-mono text-xs dark:bg-navy-900">
+              <span class="break-all"><span class="text-navy-400">apiSecret</span> <span class="select-all font-semibold text-navy-800 dark:text-white">{{ createdKey.secret }}</span></span>
+              <button type="button" class="font-sans font-semibold text-brand-600" @click="copy(createdKey.secret)">Copy</button>
             </div>
           </div>
-          <button
-            type="button"
-            class="mt-2.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
-            @click="useCreatedKeyInPlayground"
-          >
-            Load into API Playground
+          <button type="button" class="mt-2.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700" @click="useCreatedKeyInConsole">
+            Try it in the console
           </button>
         </div>
 
@@ -311,25 +288,25 @@
             <thead>
               <tr class="border-b border-gray-100 text-xs uppercase text-navy-400 dark:border-navy-700">
                 <th class="py-2 pr-4">Label</th>
-                <th class="py-2 pr-4">Key ID</th>
-                <th class="py-2 pr-4">Last Used</th>
+                <th class="py-2 pr-4">Key</th>
+                <th class="py-2 pr-4">Made</th>
+                <th class="py-2 pr-4">Last used</th>
                 <th class="py-2 pr-4">Status</th>
-                <th class="py-2 text-right">Action</th>
+                <th class="py-2 text-right"><span class="sr-only">Action</span></th>
               </tr>
             </thead>
             <tbody class="divide-y divide-gray-100 dark:divide-navy-700">
               <tr v-for="k in view.keys" :key="k.keyId">
                 <td class="py-3 pr-4 font-semibold text-navy-700 dark:text-white">{{ k.label }}</td>
-                <td class="py-3 pr-4 font-mono text-xs text-navy-600 dark:text-navy-200">{{ k.keyId }} (…{{ k.secretHint }})</td>
-                <td class="py-3 pr-4 text-xs text-navy-400">
-                  {{ k.lastUsedAt ? `${fmtDate(k.lastUsedAt)}${k.lastUsedIp ? ` (${k.lastUsedIp})` : ''}` : 'Never' }}
-                </td>
+                <td class="py-3 pr-4 font-mono text-xs text-navy-600 dark:text-navy-200">{{ k.keyId }} <span class="text-navy-400">(secret …{{ k.secretHint }})</span></td>
+                <td class="py-3 pr-4 text-xs text-navy-400">{{ fmtDate(k.createdAt) }}</td>
+                <td class="py-3 pr-4 text-xs text-navy-400">{{ k.lastUsedAt ? `${fmtDate(k.lastUsedAt)}${k.lastUsedIp ? ` from ${k.lastUsedIp}` : ''}` : 'Never' }}</td>
                 <td class="py-3 pr-4">
                   <span
                     class="rounded-full px-2 py-0.5 text-xs font-semibold"
                     :class="k.active ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-gray-100 text-gray-500 dark:bg-navy-700 dark:text-navy-300'"
                   >
-                    {{ k.active ? 'Active' : 'Revoked' }}
+                    {{ k.active ? 'Active' : `Revoked${k.revokedAt ? ` ${fmtDay(k.revokedAt)}` : ''}` }}
                   </span>
                 </td>
                 <td class="py-3 text-right">
@@ -344,803 +321,779 @@
                 </td>
               </tr>
               <tr v-if="!view.keys.length">
-                <td colspan="5" class="py-6 text-center text-sm text-navy-400">No API keys created yet.</td>
+                <td colspan="6" class="py-6 text-center text-sm text-navy-400">No API keys yet.</td>
               </tr>
             </tbody>
           </table>
         </div>
       </div>
 
-      <!-- Webhook & Notifications -->
+      <!-- IP whitelist -->
+      <div class="card-box">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 class="text-base font-bold text-navy-700 dark:text-white">IP whitelist</h2>
+            <p class="mt-0.5 text-sm text-navy-400">
+              Only these addresses may call the API. Single addresses or ranges, e.g. <code class="font-mono">102.89.10.25</code> or
+              <code class="font-mono">102.89.10.0/24</code> (up to {{ view.maxAllowedIps }}). Empty means any address may call.
+            </p>
+          </div>
+          <button
+            type="button"
+            class="inline-flex items-center gap-1.5 rounded-xl border border-brand-200 bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-700 hover:bg-brand-100 dark:border-brand-500/30 dark:bg-brand-500/15 dark:text-brand-300"
+            @click="addMyCurrentIp"
+          >
+            <AppIcon name="globe" class="size-4" />
+            Add this computer's address{{ detectedIp ? ` (${detectedIp})` : '' }}
+          </button>
+        </div>
+
+        <div class="mt-4 flex flex-wrap gap-2">
+          <input
+            v-model="newIpInput"
+            type="text"
+            aria-label="IP address or range"
+            placeholder="e.g. 197.210.55.12 or 197.210.55.0/24"
+            class="field min-w-[260px] flex-1 font-mono"
+            @keydown.enter.prevent="appendIp"
+          />
+          <button type="button" class="btn-line" @click="appendIp">Add</button>
+          <button type="button" class="btn-main" :disabled="savingIps || !ipsChanged" @click="saveAllowedIps">
+            {{ savingIps ? 'Saving…' : 'Save whitelist' }}
+          </button>
+        </div>
+
+        <div v-if="ipDraft.length" class="mt-3 flex flex-wrap gap-2">
+          <span
+            v-for="(ip, idx) in ipDraft"
+            :key="ip"
+            class="inline-flex items-center gap-2 rounded-lg bg-navy-50 px-3 py-1.5 font-mono text-xs font-semibold text-navy-700 dark:bg-navy-700 dark:text-navy-100"
+          >
+            {{ ip }}
+            <button type="button" class="text-navy-400 hover:text-red-500" :aria-label="`Remove ${ip}`" @click="ipDraft.splice(idx, 1)">×</button>
+          </span>
+        </div>
+        <p v-else class="mt-3 text-xs text-navy-400">No addresses: any address may call the API.</p>
+        <p v-if="ipsChanged" class="mt-2 text-xs font-semibold text-amber-600 dark:text-amber-400">Not saved yet.</p>
+      </div>
+
       <div class="grid gap-5 lg:grid-cols-2">
-        <div class="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-          <h2 class="text-base font-bold text-navy-700 dark:text-white">Webhook Endpoint & Secret</h2>
-          <p class="mt-0.5 text-sm text-navy-400">Must be a public <code class="font-mono">https://</code> URL. Events are HMAC-SHA256 signed.</p>
-
-          <div class="mt-4 space-y-3">
-            <div>
-              <label class="text-xs font-semibold text-navy-500">Webhook URL</label>
-              <div class="mt-1 flex gap-2">
-                <input
-                  v-model="webhookUrlInput"
-                  type="url"
-                  placeholder="https://api.yourapp.com/webhooks/maxilotto"
-                  class="flex-1 rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-sm text-navy-700 focus:border-brand-500 focus:outline-none dark:border-navy-600 dark:bg-navy-900 dark:text-white"
-                />
-                <button
-                  type="button"
-                  class="rounded-xl bg-brand-500 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-600 disabled:opacity-50"
-                  :disabled="savingWebhook"
-                  @click="saveWebhook"
-                >
-                  Save
-                </button>
-              </div>
-            </div>
-
-            <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-gray-50 p-3 text-xs dark:bg-navy-700/60">
-              <span>
-                Signing secret:
-                <strong class="font-mono text-navy-700 dark:text-white">{{ view.webhookSecretHint ? `whsec_…${view.webhookSecretHint}` : 'Not generated' }}</strong>
-              </span>
-              <div class="flex gap-2">
-                <button
-                  type="button"
-                  class="rounded-lg border border-gray-200 bg-white px-2.5 py-1 font-semibold text-navy-600 hover:bg-gray-50 dark:border-navy-600 dark:bg-navy-800 dark:text-navy-200"
-                  :disabled="!view.webhookUrl"
-                  @click="rotateWebhookSecret"
-                >
-                  Rotate Secret
-                </button>
-                <button
-                  type="button"
-                  class="rounded-lg bg-brand-50 px-2.5 py-1 font-semibold text-brand-700 hover:bg-brand-100 dark:bg-brand-500/20 dark:text-brand-300"
-                  :disabled="!view.webhookUrl"
-                  @click="sendTestWebhook"
-                >
-                  Initiate Test Webhook
-                </button>
-              </div>
-            </div>
-
-            <div v-if="revealedWebhookSecret" class="rounded-xl border border-emerald-300 bg-emerald-50 p-3 font-mono text-xs text-emerald-900 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-200">
-              New webhook signing secret (copy once): <strong class="select-all">{{ revealedWebhookSecret }}</strong>
-            </div>
-          </div>
-        </div>
-
-        <div class="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-          <h2 class="text-base font-bold text-navy-700 dark:text-white">Alerts & Technical Contact</h2>
-          <div class="mt-4 space-y-4">
-            <div>
-              <label class="text-xs font-semibold text-navy-500">Technical Notification Email (defaults to {{ view.accountEmail }})</label>
-              <div class="mt-1 flex gap-2">
-                <input
-                  v-model="emailInput"
-                  type="email"
-                  placeholder="tech-alerts@partner.com"
-                  class="flex-1 rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-sm text-navy-700 focus:border-brand-500 focus:outline-none dark:border-navy-600 dark:bg-navy-900 dark:text-white"
-                />
-                <button type="button" class="rounded-xl border border-gray-200 px-4 py-2 text-sm font-semibold text-navy-700 hover:bg-gray-50 dark:border-navy-600 dark:text-white dark:hover:bg-navy-700" @click="saveEmail">
-                  Save
-                </button>
-              </div>
-            </div>
-
-            <div>
-              <label class="text-xs font-semibold text-navy-500">Low-Balance Webhook Alert Threshold (₦)</label>
-              <div class="mt-1 flex gap-2">
-                <input
-                  v-model="lowBalanceInput"
-                  type="number"
-                  min="0"
-                  placeholder="e.g. 50000 (blank to turn off)"
-                  class="flex-1 rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-sm text-navy-700 focus:border-brand-500 focus:outline-none dark:border-navy-600 dark:bg-navy-900 dark:text-white"
-                />
-                <button type="button" class="rounded-xl border border-gray-200 px-4 py-2 text-sm font-semibold text-navy-700 hover:bg-gray-50 dark:border-navy-600 dark:text-white dark:hover:bg-navy-700" @click="saveLowBalance">
-                  Save
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- ======================== TAB 3: WEBHOOKS & RETRIES ======================== -->
-    <div v-else-if="view && activeTab === 'webhooks'" class="space-y-4">
-      <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gray-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-        <div class="flex flex-wrap items-center gap-2">
-          <select v-model="deliveryFilter.status" class="rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm dark:border-navy-600 dark:bg-navy-900 dark:text-white" @change="loadDeliveries(1)">
-            <option value="">All statuses</option>
-            <option value="delivered">Delivered</option>
-            <option value="retrying">Retrying</option>
-            <option value="failed">Failed</option>
-            <option value="pending">Pending</option>
-          </select>
-          <input
-            v-model="deliveryFilter.type"
-            type="text"
-            placeholder="Event type (e.g. ticket.won)"
-            class="rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm dark:border-navy-600 dark:bg-navy-900 dark:text-white"
-            @keydown.enter="loadDeliveries(1)"
-          />
-          <button type="button" class="rounded-xl border border-gray-200 px-3 py-2 text-sm font-semibold hover:bg-gray-50 dark:border-navy-600 dark:text-white dark:hover:bg-navy-700" @click="loadDeliveries(1)">
-            Filter
-          </button>
-        </div>
-
-        <div class="flex flex-wrap gap-2">
-          <button
-            type="button"
-            class="rounded-xl bg-brand-50 px-3.5 py-2 text-xs font-semibold text-brand-700 hover:bg-brand-100 dark:bg-brand-500/20 dark:text-brand-300"
-            :disabled="!view.webhookUrl"
-            @click="sendTestWebhook"
-          >
-            Send Test Event
-          </button>
-          <button
-            type="button"
-            class="rounded-xl bg-amber-500 px-3.5 py-2 text-xs font-semibold text-white hover:bg-amber-600"
-            @click="resendAllFailed"
-          >
-            Retry All Failed
-          </button>
-        </div>
-      </div>
-
-      <div class="overflow-x-auto rounded-2xl border border-gray-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-        <table class="w-full text-left text-sm">
-          <thead>
-            <tr class="border-b border-gray-100 text-xs uppercase text-navy-400 dark:border-navy-700">
-              <th class="py-2 pr-4">Event</th>
-              <th class="py-2 pr-4">Created</th>
-              <th class="py-2 pr-4">Status</th>
-              <th class="py-2 pr-4">Attempts</th>
-              <th class="py-2 pr-4">Last HTTP / Error</th>
-              <th class="py-2 text-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-gray-100 dark:divide-navy-700">
-            <tr v-for="d in deliveries.data" :key="d.id">
-              <td class="py-3 pr-4">
-                <p class="font-mono text-xs font-semibold text-navy-700 dark:text-white">{{ d.type }}</p>
-                <p v-if="d.ticketId" class="text-xs text-navy-400">Ticket #{{ d.ticketId }}</p>
-              </td>
-              <td class="py-3 pr-4 text-xs text-navy-500">{{ fmtDate(d.createdAt) }}</td>
-              <td class="py-3 pr-4">
-                <span class="rounded-full px-2 py-0.5 text-xs font-semibold" :class="deliveryStatusClass(d.status)">{{ d.status }}</span>
-              </td>
-              <td class="py-3 pr-4 text-xs text-navy-600 dark:text-navy-200">{{ d.attempts }}</td>
-              <td class="py-3 pr-4 text-xs text-navy-500">{{ d.lastStatusCode || d.lastError || '—' }}</td>
-              <td class="py-3 text-right space-x-2">
-                <button type="button" class="text-xs font-semibold text-brand-600 hover:underline dark:text-brand-300" @click="inspectDelivery(d.id)">
-                  Inspect
-                </button>
-                <button type="button" class="text-xs font-semibold text-navy-600 hover:underline dark:text-navy-200" @click="resendOne(d.id)">
-                  Retry
-                </button>
-              </td>
-            </tr>
-            <tr v-if="!deliveries.data.length">
-              <td colspan="6" class="py-8 text-center text-sm text-navy-400">No webhook events found.</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-    <!-- ======================== TAB 4: CUSTOMERS ======================== -->
-    <div v-else-if="view && activeTab === 'customers'" class="space-y-4">
-      <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gray-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-        <div class="flex flex-wrap gap-2">
-          <input
-            v-model="custFilter.search"
-            type="text"
-            placeholder="Name, email, or external reference"
-            class="min-w-[240px] rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm dark:border-navy-600 dark:bg-navy-900 dark:text-white"
-            @keydown.enter="loadCustomers(1)"
-          />
-          <select v-model="custFilter.status" class="rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm dark:border-navy-600 dark:bg-navy-900 dark:text-white" @change="loadCustomers(1)">
-            <option value="">All</option>
-            <option value="active">Active</option>
-            <option value="blocked">Blocked</option>
-          </select>
-          <button type="button" class="rounded-xl border border-gray-200 px-3 py-2 text-sm font-semibold hover:bg-gray-50 dark:border-navy-600 dark:text-white dark:hover:bg-navy-700" @click="loadCustomers(1)">
-            Search
-          </button>
-        </div>
-        <button type="button" class="rounded-xl bg-brand-50 px-3.5 py-2 text-xs font-semibold text-brand-700 hover:bg-brand-100 dark:bg-brand-500/20 dark:text-brand-300" @click="downloadCustomersCsv">
-          Export CSV
-        </button>
-      </div>
-
-      <div class="overflow-x-auto rounded-2xl border border-gray-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-        <table class="w-full text-left text-sm">
-          <thead>
-            <tr class="border-b border-gray-100 text-xs uppercase text-navy-400 dark:border-navy-700">
-              <th class="py-2 pr-4">Customer</th>
-              <th class="py-2 pr-4">Ext. Ref</th>
-              <th class="py-2 pr-4 text-right">Tickets</th>
-              <th class="py-2 pr-4 text-right">Staked</th>
-              <th class="py-2 pr-4 text-right">Won</th>
-              <th class="py-2 pr-4">Status</th>
-              <th class="py-2 text-right">Action</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-gray-100 dark:divide-navy-700">
-            <tr v-for="c in customers.data" :key="c.id">
-              <td class="py-3 pr-4">
-                <button type="button" class="text-left font-semibold text-navy-700 hover:text-brand-600 hover:underline dark:text-white dark:hover:text-brand-300" @click="inspectCustomer(c.id)">
-                  {{ c.firstName }} {{ c.lastName }} (#{{ c.id }})
-                </button>
-                <p class="text-xs text-navy-400">{{ c.email }}</p>
-              </td>
-              <td class="py-3 pr-4 font-mono text-xs text-navy-500">{{ c.externalReference || '—' }}</td>
-              <td class="py-3 pr-4 text-right">{{ c.totals.tickets }}</td>
-              <td class="py-3 pr-4 text-right font-semibold">{{ money(c.totals.staked) }}</td>
-              <td class="py-3 pr-4 text-right font-semibold text-emerald-600 dark:text-emerald-400">{{ money(c.totals.won) }}</td>
-              <td class="py-3 pr-4">
-                <span class="rounded-full px-2 py-0.5 text-xs font-semibold" :class="c.status === 'active' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-300'">
-                  {{ c.status }}
-                </span>
-              </td>
-              <td class="py-3 text-right space-x-2 whitespace-nowrap">
-                <button
-                  type="button"
-                  class="rounded-lg bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-700 hover:bg-brand-100 dark:bg-brand-500/20 dark:text-brand-300"
-                  @click="trackCustomerTickets(c)"
-                >
-                  View Tickets
-                </button>
-                <button
-                  type="button"
-                  class="rounded-lg px-2.5 py-1 text-xs font-semibold"
-                  :class="c.status === 'active' ? 'text-red-600 hover:bg-red-50 dark:text-red-400' : 'text-emerald-600 hover:bg-emerald-50 dark:text-emerald-400'"
-                  @click="toggleCustomerBlock(c)"
-                >
-                  {{ c.status === 'active' ? 'Block' : 'Unblock' }}
-                </button>
-              </td>
-            </tr>
-            <tr v-if="!customers.data.length">
-              <td colspan="7" class="py-8 text-center text-sm text-navy-400">No API customers found.</td>
-            </tr>
-          </tbody>
-        </table>
-        <div v-if="customers.total > customers.pageSize" class="mt-3 flex items-center justify-between border-t border-gray-100 pt-3 text-xs text-navy-500 dark:border-navy-700">
-          <span>Page {{ customers.page }} · {{ customers.total }} customer(s)</span>
-          <div class="flex gap-2">
-            <button type="button" class="rounded-lg border border-gray-200 px-2.5 py-1 font-semibold disabled:opacity-40 dark:border-navy-600" :disabled="customers.page <= 1" @click="loadCustomers(customers.page - 1)">Previous</button>
-            <button type="button" class="rounded-lg border border-gray-200 px-2.5 py-1 font-semibold disabled:opacity-40 dark:border-navy-600" :disabled="!customers.hasMore" @click="loadCustomers(customers.page + 1)">Next</button>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- ======================== TAB 5: TICKETS ======================== -->
-    <div v-else-if="view && activeTab === 'tickets'" class="space-y-4">
-      <div class="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-gray-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-        <div class="flex flex-wrap items-center gap-2">
-          <input
-            v-model="ticketFilter.apiCustomerId"
-            type="text"
-            inputmode="numeric"
-            placeholder="API Customer ID"
-            class="w-40 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm dark:border-navy-600 dark:bg-navy-900 dark:text-white"
-            @keydown.enter="loadTickets(1)"
-          />
-          <select v-model="ticketFilter.status" class="rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm dark:border-navy-600 dark:bg-navy-900 dark:text-white" @change="loadTickets(1)">
-            <option value="">All statuses</option>
-            <option value="pending">Pending</option>
-            <option value="won">Won</option>
-            <option value="lost">Lost</option>
-            <option value="cancelled">Cancelled</option>
-          </select>
-          <input v-model="ticketFilter.from" type="date" class="rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm dark:border-navy-600 dark:bg-navy-900 dark:text-white" />
-          <input v-model="ticketFilter.to" type="date" class="rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm dark:border-navy-600 dark:bg-navy-900 dark:text-white" />
-          <button type="button" class="rounded-xl bg-brand-500 px-3.5 py-2 text-sm font-semibold text-white hover:bg-brand-600" @click="loadTickets(1)">Search</button>
-        </div>
-
-        <router-link
-          :to="{ name: 'Tickets', query: { apiOnly: '1', ...(ticketFilter.apiCustomerId ? { apiCustomerId: ticketFilter.apiCustomerId } : {}) } }"
-          class="rounded-xl border border-gray-200 px-3 py-2 text-xs font-semibold text-navy-600 hover:bg-gray-50 dark:border-navy-600 dark:text-navy-200"
-        >
-          Open in Ticket History →
-        </router-link>
-      </div>
-
-      <div
-        v-if="ticketFilter.apiCustomerId"
-        class="flex items-center justify-between rounded-xl border border-brand-200 bg-brand-50 px-3.5 py-2 text-xs text-brand-800 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-200"
-      >
-        <span>
-          Tracking tickets for API customer:
-          <strong>{{ ticketFilter.customerLabel || `#${ticketFilter.apiCustomerId}` }}</strong>
-        </span>
-        <button type="button" class="font-semibold underline" @click="clearTrackedCustomer">Show all API tickets</button>
-      </div>
-
-      <div class="overflow-x-auto rounded-2xl border border-gray-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-        <table class="w-full text-left text-sm">
-          <thead>
-            <tr class="border-b border-gray-100 text-xs uppercase text-navy-400 dark:border-navy-700">
-              <th class="py-2 pr-4">Ticket</th>
-              <th class="py-2 pr-4">Game</th>
-              <th class="py-2 pr-4">API Customer</th>
-              <th class="py-2 pr-4 text-right">Stake</th>
-              <th class="py-2 pr-4 text-right">Comm.</th>
-              <th class="py-2 pr-4 text-right">Won</th>
-              <th class="py-2 pr-4">Status</th>
-              <th class="py-2 text-right">Details</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-gray-100 dark:divide-navy-700">
-            <tr v-for="t in tickets.data" :key="t.ticketId">
-              <td class="py-3 pr-4">
-                <p class="font-mono text-xs font-semibold text-navy-700 dark:text-white">#{{ t.ticketId }}</p>
-                <p v-if="t.reference" class="font-mono text-[11px] text-navy-400">{{ t.reference }}</p>
-              </td>
-              <td class="py-3 pr-4 text-xs">{{ t.game }} ({{ t.drawDate }})</td>
-              <td class="py-3 pr-4 text-xs">
-                <button
-                  v-if="t.customer"
-                  type="button"
-                  class="text-left font-semibold text-brand-600 hover:underline dark:text-brand-300"
-                  @click="trackCustomerBySummary(t.customer)"
-                >
-                  {{ t.customer.name || `Customer #${t.customer.id}` }}
-                  <span v-if="t.customer.externalReference" class="block font-mono text-[11px] text-navy-400">{{ t.customer.externalReference }}</span>
-                </button>
-                <span v-else class="text-navy-400">—</span>
-              </td>
-              <td class="py-3 pr-4 text-right font-semibold">{{ money(t.stake) }}</td>
-              <td class="py-3 pr-4 text-right text-xs text-emerald-600 dark:text-emerald-400">{{ money(t.commission) }}</td>
-              <td class="py-3 pr-4 text-right font-semibold">{{ t.wonAmount > 0 ? money(t.wonAmount) : '—' }}</td>
-              <td class="py-3 pr-4">
-                <span class="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-semibold text-navy-700 dark:bg-navy-700 dark:text-navy-200">
-                  {{ t.status }}{{ t.status === 'won' ? (t.paid ? ' · Paid' : ' · Unpaid') : '' }}
-                </span>
-              </td>
-              <td class="py-3 text-right">
-                <button type="button" class="text-xs font-semibold text-brand-600 hover:underline dark:text-brand-300" @click="inspectTicket(t.ticketId)">
-                  Inspect
-                </button>
-              </td>
-            </tr>
-            <tr v-if="!tickets.data.length">
-              <td colspan="8" class="py-8 text-center text-sm text-navy-400">No API tickets found for this filter.</td>
-            </tr>
-          </tbody>
-        </table>
-        <div v-if="tickets.total > tickets.pageSize" class="mt-3 flex items-center justify-between border-t border-gray-100 pt-3 text-xs text-navy-500 dark:border-navy-700">
-          <span>Page {{ tickets.page }} · {{ tickets.total }} ticket(s)</span>
-          <div class="flex gap-2">
-            <button type="button" class="rounded-lg border border-gray-200 px-2.5 py-1 font-semibold disabled:opacity-40 dark:border-navy-600" :disabled="tickets.page <= 1" @click="loadTickets(tickets.page - 1)">Previous</button>
-            <button type="button" class="rounded-lg border border-gray-200 px-2.5 py-1 font-semibold disabled:opacity-40 dark:border-navy-600" :disabled="!tickets.hasMore" @click="loadTickets(tickets.page + 1)">Next</button>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- ======================== TAB 6: DOCS & INITIATE ATTEMPTS ======================== -->
-    <div v-else-if="view && activeTab === 'docs'" class="grid gap-6 xl:grid-cols-12">
-      <!-- Left: Clean & Simple Express Forecast API Documentation -->
-      <div class="space-y-5 xl:col-span-6">
-        <div class="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-          <h2 class="text-base font-bold text-navy-700 dark:text-white">Express Forecast (5/90) Retail Partner API Guide</h2>
-          <p class="mt-1 text-sm text-navy-400">
-            Base URL: <code class="rounded bg-gray-100 px-1.5 py-0.5 font-mono text-xs dark:bg-navy-700">{{ apiOrigin }}</code>.
-            Every ticket is recorded under Principal Agent <strong class="text-navy-700 dark:text-white">{{ view.principalAgentUsername }}</strong> on virtual terminal <code class="font-mono text-xs">{{ view.apiTerminalSerial || 'API-' + view.shopCode }}</code> using your betshop's wallet, commission, and credit limit.
+        <!-- Webhook -->
+        <div class="card-box">
+          <h2 class="text-base font-bold text-navy-700 dark:text-white">Webhook</h2>
+          <p class="mt-0.5 text-sm text-navy-400">
+            MaxiLotto POSTs events to this <code class="font-mono">https://</code> address, signed with your signing secret.
           </p>
 
-          <div class="mt-4 space-y-4 text-sm">
-            <div class="rounded-xl border border-gray-100 p-4 dark:border-navy-700">
-              <p class="font-bold text-navy-700 dark:text-white">1. Authenticate (`POST /api/integration/v1/login`)</p>
-              <p class="mt-1 text-xs text-navy-400">Exchange your key &amp; secret for a Bearer token (valid {{ view.tokenMinutes }} minutes). Calls must originate from a whitelisted IP if configured.</p>
-              <pre class="mt-2 overflow-x-auto rounded-lg bg-navy-900 p-3 font-mono text-xs text-gray-100">curl -X POST "{{ apiOrigin }}/api/integration/v1/login" \
-  -H "Content-Type: application/json" \
-  -d '{"apiKey":"YOUR_KEY_ID","apiSecret":"YOUR_SECRET"}'</pre>
-            </div>
+          <label for="webhook-url" class="mt-4 block text-xs font-semibold text-navy-500">Webhook address</label>
+          <div class="mt-1 flex gap-2">
+            <input id="webhook-url" v-model="webhookUrlInput" type="url" placeholder="https://api.yourcompany.com/maxilotto/webhook" class="field flex-1" />
+            <button type="button" class="btn-main" :disabled="savingWebhook || webhookUrlInput.trim() === (view.webhookUrl ?? '')" @click="saveWebhook">
+              {{ savingWebhook ? 'Saving…' : 'Save' }}
+            </button>
+          </div>
+          <p class="mt-1 text-xs text-navy-400">Leave it empty and save to stop webhooks.</p>
 
-            <div class="rounded-xl border border-gray-100 p-4 dark:border-navy-700">
-              <p class="font-bold text-navy-700 dark:text-white">2. Fetch Open Draws &amp; Express Forecast Bet Types</p>
-              <p class="mt-1 text-xs text-navy-400">Read active draws and valid 5/90 or Accumulator bet type IDs:</p>
-              <ul class="mt-2 space-y-1 font-mono text-xs text-navy-600 dark:text-navy-200">
-                <li><span class="font-bold text-emerald-600">GET</span> /api/integration/v1/daily-games</li>
-                <li><span class="font-bold text-emerald-600">GET</span> /api/integration/v1/bet-types</li>
-                <li><span class="font-bold text-emerald-600">GET</span> /api/integration/v1/balance</li>
-              </ul>
-            </div>
-
-            <div class="rounded-xl border border-gray-100 p-4 dark:border-navy-700">
-              <p class="font-bold text-navy-700 dark:text-white">3. Register Player &amp; Play Express Forecast (`POST /api/integration/v1/tickets`)</p>
-              <p class="mt-1 text-xs text-navy-400">
-                Use a unique idempotent <code class="font-mono">reference</code> per request (retrying with the same payload safely returns the existing ticket).
-                Your shop earns commission immediately, deducted net from Shop Wallet + Credit Limit.
-              </p>
-              <pre class="mt-2 overflow-x-auto rounded-lg bg-navy-900 p-3 font-mono text-xs text-gray-100">{
-  "reference": "order-ef-10001",
-  "customerId": 42,
-  "dailyGameId": 510,
-  "type": "single",
-  "bets": [
-    {
-      "betTypeId": 2,
-      "numbers": [12, 34, 71],
-      "stakePerLine": 100,
-      "drawSet": "winning"
-    }
-  ]
-}</pre>
-            </div>
-
-            <div class="rounded-xl border border-gray-100 p-4 dark:border-navy-700 space-y-3">
-              <p class="font-bold text-navy-700 dark:text-white">4. Winnings Settlement &amp; Validating Webhooks (Simple &amp; Secure)</p>
-              <p class="text-xs text-navy-400">
-                When <code class="font-mono">AutoSettleWinningsToWallet</code> is <strong>ON</strong> (currently <strong>{{ view.permissions?.autoSettleWinningsToWallet ? 'ON' : 'OFF' }}</strong>), winning Express Forecast tickets credit your Shop Wallet automatically before <code class="font-mono">ticket.won</code> fires. If OFF, call <code class="font-mono">POST /api/integration/v1/tickets/{id}/cashout</code>.
-              </p>
-
-              <div class="rounded-lg bg-amber-50 p-3 text-xs text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
-                <strong>Never trust an unverified webhook:</strong> anyone can POST fake data to your URL. Before crediting a player or updating an order, always prove the notification came from MaxiLotto using either <strong>Method A</strong> (recommended) or <strong>Method B</strong>.
-              </div>
-
-              <div class="text-xs text-navy-600 dark:text-navy-200 space-y-1">
-                <p class="font-semibold text-navy-700 dark:text-white">Headers MaxiLotto sends with every webhook:</p>
-                <ul class="list-disc pl-4 space-y-0.5 font-mono text-[11px]">
-                  <li>X-MaxiLotto-Event: e.g. ticket.won</li>
-                  <li>X-MaxiLotto-Delivery: evt_... (same ID across retries; store to avoid double-crediting)</li>
-                  <li>X-MaxiLotto-Timestamp: Unix seconds when sent (e.g. 1766257511)</li>
-                  <li>X-MaxiLotto-Signature: v1=&lt;64-char hex HMAC-SHA256&gt;</li>
-                </ul>
-              </div>
-
-              <div class="text-xs text-navy-600 dark:text-navy-200 space-y-1">
-                <p class="font-semibold text-navy-700 dark:text-white">Method A (Recommended — Fast &amp; Offline): Verify with your Signing Secret</p>
-                <ol class="list-decimal pl-4 space-y-0.5">
-                  <li>Check <code class="font-mono">X-MaxiLotto-Timestamp</code> is within <strong>5 minutes (300 s)</strong> of current UTC time (blocks replay attacks).</li>
-                  <li>Build the signed string: <code class="font-mono">timestamp + "." + rawBody</code> using the exact raw request text before JSON parsing.</li>
-                  <li>Compute <code class="font-mono">expected = "v1=" + HMAC_SHA256_HEX(your_whsec_secret, signedString)</code> and compare in constant time with <code class="font-mono">X-MaxiLotto-Signature</code>.</li>
-                </ol>
-              </div>
-
-              <div>
-                <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-                  <div class="flex gap-1">
-                    <button
-                      v-for="lang in webhookLangs"
-                      :key="lang.id"
-                      type="button"
-                      class="rounded-md px-2.5 py-1 text-[11px] font-semibold transition"
-                      :class="webhookDocLang === lang.id ? 'bg-brand-500 text-white' : 'bg-gray-100 text-navy-600 hover:bg-gray-200 dark:bg-navy-700 dark:text-navy-200'"
-                      @click="webhookDocLang = lang.id"
-                    >
-                      {{ lang.label }}
-                    </button>
-                  </div>
-                  <button
-                    type="button"
-                    class="rounded-md border border-gray-200 px-2 py-0.5 text-[11px] font-semibold text-navy-600 hover:bg-gray-50 dark:border-navy-600 dark:text-navy-200"
-                    @click="copyWebhookSnippet"
-                  >
-                    Copy
-                  </button>
-                </div>
-                <pre class="overflow-x-auto rounded-lg bg-navy-900 p-3 font-mono text-[11px] text-gray-100">{{ activeWebhookSnippet }}</pre>
-              </div>
-
-              <div class="rounded-lg bg-gray-50 p-3 text-xs text-navy-600 dark:bg-navy-900/60 dark:text-navy-200 space-y-1">
-                <p class="font-semibold text-navy-700 dark:text-white">Method B (Zero-Crypto Backup Check via API)</p>
-                <p>
-                  Prefer not to handle crypto directly, or want extra certainty on large payouts? Either call
-                  <code class="font-mono">GET /api/integration/v1/webhooks/events/{X-MaxiLotto-Delivery}</code> to read the genuine event directly from MaxiLotto,
-                  or <code class="font-mono">POST /api/integration/v1/webhooks/verify</code> with <code class="font-mono">{ timestamp, signature, body }</code>.
-                </p>
-              </div>
-
-              <!-- Interactive Browser Signature Tester -->
-              <div class="rounded-lg border border-brand-200 bg-brand-50/40 p-3 dark:border-brand-500/30 dark:bg-brand-500/5 space-y-2">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                  <p class="text-xs font-bold text-navy-700 dark:text-white">Try Webhook Signature Checker (runs locally in your browser)</p>
-                  <button type="button" class="text-[11px] font-semibold text-brand-600 hover:underline dark:text-brand-300" @click="fillSampleWebhookVerify">
-                    Load &amp; Sign Sample
-                  </button>
-                </div>
-                <div class="grid gap-2 sm:grid-cols-2">
-                  <input v-model="whTest.secret" type="password" placeholder="Signing secret (whsec_...)" class="rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 font-mono text-[11px] dark:border-navy-600 dark:bg-navy-900 dark:text-white" />
-                  <input v-model="whTest.timestamp" type="text" placeholder="X-MaxiLotto-Timestamp (unix)" class="rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 font-mono text-[11px] dark:border-navy-600 dark:bg-navy-900 dark:text-white" />
-                </div>
-                <input v-model="whTest.signature" type="text" placeholder="X-MaxiLotto-Signature (v1=...)" class="w-full rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 font-mono text-[11px] dark:border-navy-600 dark:bg-navy-900 dark:text-white" />
-                <textarea v-model="whTest.body" rows="3" placeholder="Exact raw JSON webhook body" class="w-full rounded-lg border border-gray-200 bg-white p-2 font-mono text-[11px] dark:border-navy-600 dark:bg-navy-900 dark:text-white" />
-                <div class="flex flex-wrap items-center gap-2">
-                  <button type="button" class="rounded-lg bg-brand-500 px-3 py-1 text-xs font-semibold text-white hover:bg-brand-600" @click="runBrowserWebhookCheck">
-                    Verify Signature
-                  </button>
-                  <span v-if="whTest.result" class="text-xs font-semibold" :class="whTest.valid ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'">
-                    {{ whTest.result }}
-                  </span>
-                </div>
-              </div>
+          <div class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-gray-50 p-3 text-xs dark:bg-navy-700/60">
+            <span>
+              Signing secret:
+              <strong class="font-mono text-navy-700 dark:text-white">{{ view.webhookSecretHint || 'made when you save an address' }}</strong>
+            </span>
+            <div class="flex gap-2">
+              <button
+                type="button"
+                class="rounded-lg border border-gray-200 bg-white px-2.5 py-1 font-semibold text-navy-600 hover:bg-gray-50 disabled:opacity-50 dark:border-navy-600 dark:bg-navy-800 dark:text-navy-200"
+                :disabled="!view.webhookUrl || view.status !== 'active'"
+                @click="rotateWebhookSecret"
+              >
+                New secret
+              </button>
+              <button
+                type="button"
+                class="rounded-lg bg-brand-50 px-2.5 py-1 font-semibold text-brand-700 hover:bg-brand-100 disabled:opacity-50 dark:bg-brand-500/20 dark:text-brand-300"
+                :disabled="!view.webhookUrl || view.status !== 'active'"
+                @click="sendTestWebhook"
+              >
+                Send a test event
+              </button>
             </div>
           </div>
+
+          <div v-if="revealedWebhookSecret" class="mt-3 rounded-xl border border-emerald-300 bg-emerald-50 p-3 text-xs text-emerald-900 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-200">
+            <p class="font-semibold">Your signing secret (copy it now, it is shown once):</p>
+            <div class="mt-1 flex items-center justify-between gap-2">
+              <strong class="select-all break-all font-mono">{{ revealedWebhookSecret }}</strong>
+              <button type="button" class="shrink-0 font-semibold underline" @click="copy(revealedWebhookSecret)">Copy</button>
+            </div>
+          </div>
+
+          <div class="mt-4 border-t border-gray-100 pt-3 dark:border-navy-700">
+            <div class="flex items-center justify-between">
+              <p class="text-sm font-semibold text-navy-700 dark:text-white">Events you receive</p>
+              <button type="button" class="text-xs font-semibold text-brand-600 hover:underline dark:text-brand-300" @click="switchTab('docs')">What each one means</button>
+            </div>
+            <div class="mt-2 flex flex-wrap gap-1.5">
+              <span
+                v-for="ev in API_EVENTS"
+                :key="ev.type"
+                class="rounded-md px-2 py-0.5 font-mono text-[11px]"
+                :class="eventOn(ev.type) ? 'bg-emerald-50 font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-gray-50 text-navy-300 line-through dark:bg-navy-900/60 dark:text-navy-500'"
+                :title="`${ev.label}${eventOn(ev.type) ? '' : ' (off)'}`"
+              >
+                {{ ev.type }}
+              </span>
+            </div>
+            <p class="mt-2 text-xs text-navy-400">MaxiLotto chooses these. To change the list, ask your MaxiLotto account manager.</p>
+          </div>
+        </div>
+
+        <!-- Notices -->
+        <div class="card-box">
+          <h2 class="text-base font-bold text-navy-700 dark:text-white">Notices and alerts</h2>
+          <p class="mt-0.5 text-sm text-navy-400">Where MaxiLotto writes when webhooks keep failing, keys change or your access changes.</p>
+
+          <label for="notice-email" class="mt-4 block text-xs font-semibold text-navy-500">Technical email</label>
+          <div class="mt-1 flex gap-2">
+            <input id="notice-email" v-model="emailInput" type="email" :placeholder="view.accountEmail" class="field flex-1" />
+            <button type="button" class="btn-line" :disabled="emailInput.trim() === (view.notificationEmail ?? '')" @click="saveEmail">Save</button>
+          </div>
+          <p class="mt-1 text-xs text-navy-400">
+            Notices go to <strong class="text-navy-600 dark:text-navy-200">{{ view.noticesGoTo }}</strong>{{ view.notificationEmail ? '' : ' (your account email, as none is set)' }}.
+          </p>
+
+          <label for="low-balance" class="mt-4 block text-xs font-semibold text-navy-500">Low-balance alert (₦)</label>
+          <div class="mt-1 flex gap-2">
+            <input id="low-balance" v-model="lowBalanceInput" type="number" min="0" placeholder="e.g. 50000 (empty = off)" class="field flex-1" />
+            <button type="button" class="btn-line" :disabled="lowBalanceText === (view.lowBalanceAlert != null ? String(view.lowBalanceAlert) : '')" @click="saveLowBalance">Save</button>
+          </div>
+          <p class="mt-1 text-xs text-navy-400">
+            When your available-to-play amount falls below this, you get <code class="font-mono">wallet.low_balance</code>{{ eventOn('wallet.low_balance') ? '' : ' (switched off for you by MaxiLotto)' }} and an email, so you can fund the wallet before tickets fail.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ======================== DELIVERIES ======================== -->
+    <div v-else-if="activeTab === 'webhooks'" class="space-y-4">
+      <div class="card-box flex flex-wrap items-center justify-between gap-3 !p-4 text-sm">
+        <div class="min-w-0">
+          <p class="text-xs text-navy-400">Sent to</p>
+          <p class="break-all font-mono text-xs font-semibold text-navy-700 dark:text-white">{{ view.webhookUrl || 'No webhook address yet: events are kept but not sent.' }}</p>
+          <p class="mt-1 text-xs" :class="webhookHealth.cls">{{ webhookHealth.text }}</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button
+            type="button"
+            class="rounded-xl bg-brand-50 px-3.5 py-2 text-xs font-semibold text-brand-700 hover:bg-brand-100 disabled:opacity-50 dark:bg-brand-500/20 dark:text-brand-300"
+            :disabled="!view.webhookUrl || view.status !== 'active'"
+            @click="sendTestWebhook"
+          >
+            Send a test event
+          </button>
+          <button
+            type="button"
+            class="rounded-xl bg-amber-500 px-3.5 py-2 text-xs font-semibold text-white hover:bg-amber-600 disabled:opacity-50"
+            :disabled="!view.webhookUrl || view.status !== 'active'"
+            @click="resendAllFailed"
+          >
+            Send every failed event again
+          </button>
         </div>
       </div>
 
-      <!-- Right: Initiate Attempts (Live Interactive API Playground) -->
-      <div class="space-y-5 xl:col-span-6">
-        <div class="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 class="text-base font-bold text-navy-700 dark:text-white">Initiate Attempts (Live Playground)</h2>
-              <p class="mt-0.5 text-xs text-navy-400">Test authentication, Express Forecast bets, cancellations, or balance reads right from AgencyWeb.</p>
-            </div>
-            <span v-if="detectedIp" class="rounded-lg bg-navy-50 px-2.5 py-1 font-mono text-xs text-navy-600 dark:bg-navy-700 dark:text-navy-200">
-              Your IP: {{ detectedIp }}
-            </span>
-          </div>
+      <div class="card-box !p-4">
+        <div class="flex flex-wrap items-end gap-2">
+          <label class="filter-label">
+            Status
+            <select v-model="deliveryFilter.status" class="field" @change="loadDeliveries(1)">
+              <option value="">All</option>
+              <option value="delivered">Delivered</option>
+              <option value="pending">Waiting</option>
+              <option value="retrying">Retrying</option>
+              <option value="failed">Failed</option>
+            </select>
+          </label>
+          <label class="filter-label">
+            Event
+            <select v-model="deliveryFilter.type" class="field" @change="loadDeliveries(1)">
+              <option value="">All events</option>
+              <option v-for="ev in API_EVENTS" :key="ev.type" :value="ev.type">{{ ev.label }}</option>
+            </select>
+          </label>
+          <label class="filter-label">
+            Customer id
+            <input v-model="deliveryFilter.apiCustomerId" type="text" inputmode="numeric" class="field w-28" @keydown.enter="loadDeliveries(1)" />
+          </label>
+          <label class="filter-label">
+            From
+            <input v-model="deliveryFilter.from" type="date" class="field" />
+          </label>
+          <label class="filter-label">
+            To
+            <input v-model="deliveryFilter.to" type="date" class="field" />
+          </label>
+          <button type="button" class="btn-main" @click="loadDeliveries(1)">Show</button>
+          <button v-if="deliveryFiltered" type="button" class="text-xs font-semibold text-navy-500 underline" @click="clearDeliveryFilter">Clear</button>
+        </div>
 
+        <div class="mt-4 overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <thead>
+              <tr class="border-b border-gray-100 text-xs uppercase text-navy-400 dark:border-navy-700">
+                <th class="py-2 pr-4">Event</th>
+                <th class="py-2 pr-4">Made</th>
+                <th class="py-2 pr-4">Status</th>
+                <th class="py-2 pr-4 text-right">Tries</th>
+                <th class="py-2 pr-4">Last answer</th>
+                <th class="py-2 text-right"><span class="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-100 dark:divide-navy-700">
+              <tr v-for="d in deliveries.data" :key="d.id">
+                <td class="py-3 pr-4">
+                  <p class="font-semibold text-navy-700 dark:text-white">{{ eventLabel(d.type) }}</p>
+                  <p class="font-mono text-[11px] text-navy-400">
+                    {{ d.type }}<span v-if="d.ticketId"> · ticket #{{ d.ticketId }}</span><span v-if="d.customerId"> · customer #{{ d.customerId }}</span>
+                  </p>
+                </td>
+                <td class="whitespace-nowrap py-3 pr-4 text-xs text-navy-500">{{ fmtDate(d.createdAt) }}</td>
+                <td class="py-3 pr-4">
+                  <span class="rounded-full px-2 py-0.5 text-xs font-semibold" :class="deliveryStatusClass(d.status)">{{ deliveryStatusLabel(d.status) }}</span>
+                  <p v-if="d.nextAttemptAt && d.status !== 'delivered' && d.status !== 'failed'" class="mt-0.5 text-[11px] text-navy-400">next try {{ fmtTime(d.nextAttemptAt) }}</p>
+                  <p v-if="d.resendCount" class="mt-0.5 text-[11px] text-navy-400">sent again {{ d.resendCount }}×</p>
+                </td>
+                <td class="py-3 pr-4 text-right text-xs text-navy-600 dark:text-navy-200">{{ d.attempts }}</td>
+                <td class="max-w-[220px] truncate py-3 pr-4 text-xs text-navy-500" :title="d.lastError ?? ''">
+                  {{ d.lastStatusCode ? `HTTP ${d.lastStatusCode}` : '' }}{{ d.lastStatusCode && d.lastError ? ' · ' : '' }}{{ d.lastError || (d.lastStatusCode ? '' : '—') }}
+                </td>
+                <td class="whitespace-nowrap py-3 text-right">
+                  <button type="button" class="text-xs font-semibold text-brand-600 hover:underline dark:text-brand-300" @click="inspectDelivery(d.id)">Open</button>
+                  <button
+                    v-if="view.status === 'active' && view.webhookUrl"
+                    type="button"
+                    class="ml-3 text-xs font-semibold text-navy-600 hover:underline dark:text-navy-200"
+                    @click="resendOne(d.id)"
+                  >
+                    Send again
+                  </button>
+                </td>
+              </tr>
+              <tr v-if="!deliveries.data.length">
+                <td colspan="6" class="py-8 text-center text-sm text-navy-400">
+                  {{ deliveryFiltered ? 'No events match these filters.' : 'No events in the last 30 days.' }}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <ApiPager v-bind="pagerProps(deliveries)" noun="events" @go="loadDeliveries" />
+      </div>
+    </div>
+
+    <!-- ======================== CUSTOMERS ======================== -->
+    <div v-else-if="activeTab === 'customers'" class="space-y-4">
+      <div class="card-box !p-4">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+          <div class="flex flex-wrap items-end gap-2">
+            <label class="filter-label">
+              Search
+              <input v-model="custFilter.search" type="text" placeholder="Name, email or your reference" class="field min-w-[240px]" @keydown.enter="loadCustomers(1)" />
+            </label>
+            <label class="filter-label">
+              Status
+              <select v-model="custFilter.status" class="field" @change="loadCustomers(1)">
+                <option value="">All</option>
+                <option value="active">Active</option>
+                <option value="blocked">Blocked by MaxiLotto</option>
+              </select>
+            </label>
+            <button type="button" class="btn-main" @click="loadCustomers(1)">Search</button>
+          </div>
+          <button type="button" class="btn-line" @click="downloadCustomersCsv">Export CSV</button>
+        </div>
+        <p class="mt-3 text-xs text-navy-400">
+          Your customers are recorded by your system through <code class="font-mono">POST /customers</code>. You manage them on your side; MaxiLotto only
+          blocks one in rare cases and tells you with <code class="font-mono">customer.blocked</code>.
+        </p>
+
+        <div class="mt-4 overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <thead>
+              <tr class="border-b border-gray-100 text-xs uppercase text-navy-400 dark:border-navy-700">
+                <th class="py-2 pr-4">Customer</th>
+                <th class="py-2 pr-4">Your reference</th>
+                <th class="py-2 pr-4 text-right">Tickets</th>
+                <th class="py-2 pr-4 text-right">Staked</th>
+                <th class="py-2 pr-4 text-right">Won</th>
+                <th class="py-2 pr-4 text-right">Commission</th>
+                <th class="py-2 pr-4">Status</th>
+                <th class="py-2 text-right"><span class="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-100 dark:divide-navy-700">
+              <tr v-for="c in customers.data" :key="c.id">
+                <td class="py-3 pr-4">
+                  <button type="button" class="text-left font-semibold text-navy-700 hover:text-brand-600 hover:underline dark:text-white dark:hover:text-brand-300" @click="inspectCustomer(c.id)">
+                    {{ c.firstName }} {{ c.lastName }} <span class="font-normal text-navy-400">#{{ c.id }}</span>
+                  </button>
+                  <p class="text-xs text-navy-400">{{ c.email }}</p>
+                </td>
+                <td class="py-3 pr-4 font-mono text-xs text-navy-500">{{ c.externalReference || '—' }}</td>
+                <td class="py-3 pr-4 text-right">{{ c.totals.tickets.toLocaleString() }}</td>
+                <td class="py-3 pr-4 text-right font-semibold">{{ money(c.totals.staked) }}</td>
+                <td class="py-3 pr-4 text-right font-semibold text-emerald-600 dark:text-emerald-400">{{ money(c.totals.won) }}</td>
+                <td class="py-3 pr-4 text-right text-xs">{{ money(c.totals.commission) }}</td>
+                <td class="py-3 pr-4">
+                  <span
+                    class="rounded-full px-2 py-0.5 text-xs font-semibold"
+                    :class="c.status === 'active' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-300'"
+                    :title="c.status === 'active' ? '' : c.blockedReason ?? ''"
+                  >
+                    {{ c.status === 'active' ? 'Active' : 'Blocked by MaxiLotto' }}
+                  </span>
+                </td>
+                <td class="whitespace-nowrap py-3 text-right">
+                  <button type="button" class="rounded-lg bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-700 hover:bg-brand-100 dark:bg-brand-500/20 dark:text-brand-300" @click="trackCustomerTickets(c)">
+                    Tickets
+                  </button>
+                  <button type="button" class="ml-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold text-navy-600 hover:bg-gray-50 dark:text-navy-200 dark:hover:bg-navy-700" @click="trackCustomerEvents(c.id)">
+                    Events
+                  </button>
+                </td>
+              </tr>
+              <tr v-if="!customers.data.length">
+                <td colspan="8" class="py-8 text-center text-sm text-navy-400">
+                  {{ custFilter.search || custFilter.status ? 'No customers match.' : 'No API customers yet. They appear here once your system records them.' }}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <ApiPager v-bind="pagerProps(customers)" noun="customers" @go="loadCustomers" />
+      </div>
+    </div>
+
+    <!-- ======================== TICKETS ======================== -->
+    <div v-else-if="activeTab === 'tickets'" class="space-y-4">
+      <div class="card-box !p-4">
+        <div class="flex flex-wrap items-end justify-between gap-2">
+          <div class="flex flex-wrap items-end gap-2">
+            <label class="filter-label">
+              Customer id
+              <input v-model="ticketFilter.apiCustomerId" type="text" inputmode="numeric" class="field w-28" @keydown.enter="loadTickets(1)" />
+            </label>
+            <label class="filter-label">
+              Status
+              <select v-model="ticketFilter.status" class="field" @change="loadTickets(1)">
+                <option value="">All</option>
+                <option value="pending">Waiting for the draw</option>
+                <option value="won">Won</option>
+                <option value="lost">Lost</option>
+                <option value="cancelled">Cancelled</option>
+              </select>
+            </label>
+            <label class="filter-label">
+              From
+              <input v-model="ticketFilter.from" type="date" class="field" />
+            </label>
+            <label class="filter-label">
+              To
+              <input v-model="ticketFilter.to" type="date" class="field" />
+            </label>
+            <button type="button" class="btn-main" @click="loadTickets(1)">Show</button>
+          </div>
+          <router-link
+            :to="{ name: 'Tickets', query: { apiOnly: '1', ...(ticketFilter.apiCustomerId ? { apiCustomerId: ticketFilter.apiCustomerId } : {}) } }"
+            class="rounded-xl border border-gray-200 px-3 py-2 text-xs font-semibold text-navy-600 hover:bg-gray-50 dark:border-navy-600 dark:text-navy-200"
+          >
+            Open in Ticket History →
+          </router-link>
+        </div>
+
+        <div
+          v-if="ticketFilter.apiCustomerId"
+          class="mt-3 flex items-center justify-between rounded-xl border border-brand-200 bg-brand-50 px-3.5 py-2 text-xs text-brand-800 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-200"
+        >
+          <span>Tickets of <strong>{{ ticketFilter.customerLabel || `customer #${ticketFilter.apiCustomerId}` }}</strong></span>
+          <button type="button" class="font-semibold underline" @click="clearTrackedCustomer">Show every API ticket</button>
+        </div>
+
+        <div class="mt-4 overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <thead>
+              <tr class="border-b border-gray-100 text-xs uppercase text-navy-400 dark:border-navy-700">
+                <th class="py-2 pr-4">Ticket</th>
+                <th class="py-2 pr-4">Draw</th>
+                <th class="py-2 pr-4">Customer</th>
+                <th class="py-2 pr-4 text-right">Stake</th>
+                <th class="py-2 pr-4 text-right">Commission</th>
+                <th class="py-2 pr-4 text-right">Won</th>
+                <th class="py-2 pr-4">Status</th>
+                <th class="py-2 text-right"><span class="sr-only">Details</span></th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-100 dark:divide-navy-700">
+              <tr v-for="t in tickets.data" :key="t.ticketId">
+                <td class="py-3 pr-4">
+                  <p class="font-mono text-xs font-semibold text-navy-700 dark:text-white">#{{ t.ticketId }}</p>
+                  <p v-if="t.reference" class="font-mono text-[11px] text-navy-400">{{ t.reference }}</p>
+                  <p class="text-[11px] text-navy-400">{{ fmtDate(t.placedAt) }}</p>
+                </td>
+                <td class="py-3 pr-4 text-xs">{{ t.game }}<span v-if="t.drawDate" class="text-navy-400"> · {{ t.drawDate }}</span><span v-if="t.type === 'accumulator'" class="ml-1 rounded bg-navy-50 px-1 text-[10px] font-semibold uppercase text-navy-500 dark:bg-navy-700 dark:text-navy-200">acc</span></td>
+                <td class="py-3 pr-4 text-xs">
+                  <button v-if="t.customer" type="button" class="text-left font-semibold text-brand-600 hover:underline dark:text-brand-300" @click="trackCustomerBySummary(t.customer)">
+                    {{ t.customer.name || `Customer #${t.customer.id}` }}
+                    <span v-if="t.customer.externalReference" class="block font-mono text-[11px] font-normal text-navy-400">{{ t.customer.externalReference }}</span>
+                  </button>
+                  <span v-else class="text-navy-400">—</span>
+                </td>
+                <td class="py-3 pr-4 text-right font-semibold">{{ money(t.stake) }}</td>
+                <td class="py-3 pr-4 text-right text-xs" :class="t.commissionReversed > 0 ? 'text-navy-400 line-through' : 'text-emerald-600 dark:text-emerald-400'">{{ money(t.commission) }}</td>
+                <td class="py-3 pr-4 text-right font-semibold">{{ t.wonAmount > 0 ? money(t.wonAmount) : '—' }}</td>
+                <td class="py-3 pr-4">
+                  <span class="rounded-full px-2 py-0.5 text-xs font-semibold" :class="ticketStatusClass(t.status)">
+                    {{ ticketStatusLabel(t.status) }}{{ t.status === 'won' ? (t.paid ? ' · paid' : ' · not paid yet') : '' }}
+                  </span>
+                </td>
+                <td class="py-3 text-right">
+                  <button type="button" class="text-xs font-semibold text-brand-600 hover:underline dark:text-brand-300" @click="inspectTicket(t.ticketId)">Open</button>
+                </td>
+              </tr>
+              <tr v-if="!tickets.data.length">
+                <td colspan="8" class="py-8 text-center text-sm text-navy-400">No API tickets for these filters.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <ApiPager v-bind="pagerProps(tickets)" noun="tickets" @go="loadTickets" />
+      </div>
+    </div>
+
+    <!-- ======================== DOCUMENTATION ======================== -->
+    <AgencyApiDocs v-else-if="activeTab === 'docs'" :view="view" @notify="notify" />
+
+    <!-- ======================== TRY IT ======================== -->
+    <div v-else-if="activeTab === 'try'" class="grid gap-5 xl:grid-cols-12">
+      <div class="space-y-4 xl:col-span-5">
+        <div class="card-box">
+          <h2 class="text-base font-bold text-navy-700 dark:text-white">Try the API from here</h2>
+          <p class="mt-1 text-sm text-navy-400">
+            Calls go from this browser to <code class="break-all font-mono text-xs">{{ apiBase }}</code>, exactly as your server's calls would.
+          </p>
+          <div class="mt-3 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
+            <AppIcon name="alert" class="mt-0.5 size-4 shrink-0" />
+            <span>These are real calls. A ticket placed here is charged to your agency wallet and a withdrawal really goes to your bank.</span>
+          </div>
           <div
-            v-if="view.allowedIps.length && detectedIp && !ipMatchesLikely(detectedIp, view.allowedIps)"
+            v-if="view.allowedIps.length && detectedIp && !view.allowedIps.includes(detectedIp)"
             class="mt-3 flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"
           >
-            <span>Your current IP ({{ detectedIp }}) may not be in the whitelist yet.</span>
-            <button type="button" class="shrink-0 font-semibold underline" @click="quickWhitelistAndSave">Whitelist now</button>
+            <span>This computer ({{ detectedIp }}) may not be on your IP whitelist, so calls from here can be refused with ip_not_allowed.</span>
+            <button type="button" class="shrink-0 font-semibold underline" @click="quickWhitelistAndSave">Add it</button>
+          </div>
+        </div>
+
+        <div class="card-box">
+          <p class="eyebrow">Step 1 · Log in</p>
+          <div class="mt-2 grid gap-2">
+            <input v-model="pg.apiKey" type="text" aria-label="API key" placeholder="apiKey (mxk_…)" class="field font-mono" />
+            <input v-model="pg.apiSecret" type="password" autocomplete="off" aria-label="API secret" placeholder="apiSecret (mxs_…)" class="field font-mono" />
+          </div>
+          <div class="mt-2 flex flex-wrap items-center gap-2">
+            <button type="button" class="btn-main inline-flex items-center gap-1.5" :disabled="pg.running || !pg.apiKey.trim() || !pg.apiSecret" @click="playgroundLogin">
+              <AppIcon name="play" class="size-3.5" />
+              Log in
+            </button>
+            <span v-if="pg.token" class="text-xs font-semibold text-emerald-600 dark:text-emerald-400">Logged in: the token is used for the calls below.</span>
+          </div>
+          <p class="mt-2 text-xs text-navy-400">The secret stays in this page and is forgotten when you leave it.</p>
+        </div>
+
+        <div class="card-box">
+          <p class="eyebrow">Step 2 · Pick a call</p>
+          <div class="mt-2 flex flex-wrap gap-1.5">
+            <button
+              v-for="preset in presets"
+              :key="preset.label"
+              type="button"
+              class="rounded-lg border px-2.5 py-1 text-xs font-semibold"
+              :class="pg.path === preset.path && pg.method === preset.method ? 'border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-500/20 dark:text-brand-200' : 'border-gray-200 text-navy-600 hover:bg-gray-50 dark:border-navy-600 dark:text-navy-200 dark:hover:bg-navy-700'"
+              @click="applyPreset(preset)"
+            >
+              {{ preset.label }}
+            </button>
+          </div>
+          <p v-if="presetNote" class="mt-2 text-xs text-navy-400">{{ presetNote }}</p>
+        </div>
+      </div>
+
+      <div class="space-y-4 xl:col-span-7">
+        <div class="card-box">
+          <p class="eyebrow">Step 3 · Send it</p>
+          <div class="mt-2 flex gap-2">
+            <select v-model="pg.method" aria-label="Method" class="field w-24 font-mono font-bold">
+              <option value="GET">GET</option>
+              <option value="POST">POST</option>
+            </select>
+            <div class="flex min-w-0 flex-1 items-center rounded-xl border border-gray-200 bg-white pl-3 dark:border-navy-600 dark:bg-navy-900">
+              <span class="hidden shrink-0 font-mono text-xs text-navy-400 sm:inline">/api/integration/v1</span>
+              <input v-model="pg.path" type="text" aria-label="Path" class="min-w-0 flex-1 bg-transparent px-1 py-2 font-mono text-xs text-navy-700 focus:outline-none dark:text-white" />
+            </div>
+            <button type="button" class="btn-main inline-flex items-center gap-1.5" :disabled="pg.running" @click="runAttempt">
+              <AppIcon name="play" class="size-3.5" />
+              {{ pg.running ? 'Sending…' : 'Send' }}
+            </button>
           </div>
 
-          <!-- Quick Bearer Token step -->
-          <div class="mt-4 rounded-xl bg-gray-50 p-3.5 dark:bg-navy-900/60">
-            <p class="text-xs font-bold uppercase text-navy-400">Step A · Get Partner Bearer Token</p>
-            <div class="mt-2 grid gap-2 sm:grid-cols-2">
-              <input v-model="pg.apiKey" type="text" placeholder="apiKey (mxk_...)" class="rounded-lg border border-gray-200 bg-white px-3 py-1.5 font-mono text-xs dark:border-navy-600 dark:bg-navy-800 dark:text-white" />
-              <input v-model="pg.apiSecret" type="password" placeholder="apiSecret (mxs_...)" class="rounded-lg border border-gray-200 bg-white px-3 py-1.5 font-mono text-xs dark:border-navy-600 dark:bg-navy-800 dark:text-white" />
-            </div>
-            <div class="mt-2 flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                class="inline-flex items-center gap-1.5 rounded-lg bg-brand-500 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-600 disabled:opacity-50"
-                :disabled="pg.running"
-                @click="playgroundLogin"
-              >
-                <AppIcon name="play" class="size-3.5" />
-                Attempt Login
-              </button>
-              <span v-if="pg.token" class="font-mono text-[11px] text-emerald-600 dark:text-emerald-400">Bearer token loaded ({{ pg.token.slice(0, 18) }}…)</span>
-            </div>
+          <div v-if="pg.method === 'POST'" class="mt-3">
+            <label for="pg-body" class="text-xs font-semibold text-navy-500">JSON body</label>
+            <textarea id="pg-body" v-model="pg.body" rows="10" spellcheck="false" class="field mt-1 w-full font-mono text-xs"></textarea>
           </div>
+        </div>
 
-          <!-- Presets + Request Runner -->
-          <div class="mt-4 space-y-3">
-            <div class="flex flex-wrap gap-1.5">
-              <button
-                v-for="preset in presets"
-                :key="preset.label"
-                type="button"
-                class="rounded-lg border border-gray-200 px-2.5 py-1 text-xs font-semibold text-navy-600 hover:bg-gray-50 dark:border-navy-600 dark:text-navy-200 dark:hover:bg-navy-700"
-                @click="applyPreset(preset)"
-              >
-                {{ preset.label }}
-              </button>
-            </div>
-
-            <div class="flex gap-2">
-              <select v-model="pg.method" class="w-24 rounded-xl border border-gray-200 bg-white px-2.5 py-2 font-mono text-xs font-bold dark:border-navy-600 dark:bg-navy-900 dark:text-white">
-                <option value="GET">GET</option>
-                <option value="POST">POST</option>
-                <option value="PUT">PUT</option>
-              </select>
-              <input
-                v-model="pg.path"
-                type="text"
-                class="flex-1 rounded-xl border border-gray-200 bg-white px-3 py-2 font-mono text-xs text-navy-700 dark:border-navy-600 dark:bg-navy-900 dark:text-white"
-              />
-              <button
-                type="button"
-                class="inline-flex items-center gap-1.5 rounded-xl bg-brand-500 px-4 py-2 text-xs font-semibold text-white hover:bg-brand-600 disabled:opacity-50"
-                :disabled="pg.running"
-                @click="runAttempt"
-              >
-                <AppIcon name="play" class="size-3.5" />
-                {{ pg.running ? 'Sending…' : 'Initiate Attempt' }}
-              </button>
-            </div>
-
-            <div v-if="pg.method !== 'GET'">
-              <label class="text-xs font-semibold text-navy-500">JSON Request Body</label>
-              <textarea
-                v-model="pg.body"
-                rows="8"
-                spellcheck="false"
-                class="mt-1 w-full rounded-xl border border-gray-200 bg-white p-3 font-mono text-xs text-navy-800 focus:border-brand-500 focus:outline-none dark:border-navy-600 dark:bg-navy-900 dark:text-gray-100"
-              ></textarea>
-            </div>
-
-            <div v-if="pg.result" class="rounded-xl border border-gray-200 bg-navy-900 p-4 text-gray-100 dark:border-navy-700">
-              <div class="flex items-center justify-between text-xs">
-                <span>
-                  HTTP
-                  <strong :class="pg.result.status < 300 ? 'text-emerald-400' : pg.result.status < 500 ? 'text-amber-400' : 'text-red-400'">
-                    {{ pg.result.status }}
-                  </strong>
-                </span>
-                <span class="text-gray-400">{{ pg.result.durationMs }} ms</span>
-              </div>
-              <pre class="mt-2 max-h-80 overflow-auto font-mono text-xs">{{ formatJson(pg.result.data) }}</pre>
-            </div>
+        <div v-if="pg.result" class="rounded-2xl border border-gray-200 bg-navy-900 p-4 text-gray-100 dark:border-navy-700">
+          <div class="flex items-center justify-between text-xs">
+            <span>
+              HTTP
+              <strong :class="pg.result.status === 0 ? 'text-red-400' : pg.result.status < 300 ? 'text-emerald-400' : pg.result.status < 500 ? 'text-amber-400' : 'text-red-400'">
+                {{ pg.result.status || 'no answer' }}
+              </strong>
+              <span v-if="resultCode" class="ml-2 font-mono text-amber-300">{{ resultCode }}</span>
+            </span>
+            <span class="text-gray-400">{{ pg.result.durationMs }} ms</span>
           </div>
+          <pre class="mt-2 max-h-[28rem] overflow-auto font-mono text-xs">{{ formatJson(pg.result.data) }}</pre>
         </div>
       </div>
     </div>
 
-    <!-- ======================== TAB 7: AUDIT LOG ======================== -->
-    <div v-else-if="view && activeTab === 'audit'" class="overflow-x-auto rounded-2xl border border-gray-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-      <table class="w-full text-left text-sm">
-        <thead>
-          <tr class="border-b border-gray-100 text-xs uppercase text-navy-400 dark:border-navy-700">
-            <th class="py-2 pr-4">When</th>
-            <th class="py-2 pr-4">Actor</th>
-            <th class="py-2 pr-4">Event</th>
-            <th class="py-2 pr-4">Details</th>
-          </tr>
-        </thead>
-        <tbody class="divide-y divide-gray-100 dark:divide-navy-700">
-          <tr v-for="(a, idx) in audit.data" :key="idx">
-            <td class="py-3 pr-4 text-xs text-navy-500">{{ fmtDate(a.at) }}</td>
-            <td class="py-3 pr-4 text-xs font-semibold text-navy-700 dark:text-white">{{ a.actor }}</td>
-            <td class="py-3 pr-4 text-xs font-medium text-navy-600 dark:text-navy-200">{{ a.description }}</td>
-            <td class="py-3 pr-4 text-xs text-navy-500">
-              <div v-for="c in a.changes" :key="c.field">{{ c.field }}: {{ c.from ? `${c.from} → ` : '' }}{{ c.to }}</div>
-              <div v-if="a.note" class="italic text-navy-400">{{ a.note }}</div>
-            </td>
-          </tr>
-          <tr v-if="!audit.data.length">
-            <td colspan="4" class="py-8 text-center text-sm text-navy-400">No audit entries yet.</td>
-          </tr>
-        </tbody>
-      </table>
+    <!-- ======================== AUDIT ======================== -->
+    <div v-else-if="activeTab === 'audit'" class="card-box !p-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex gap-1">
+          <button
+            v-for="k in auditKinds"
+            :key="k.id"
+            type="button"
+            class="rounded-lg px-3 py-1.5 text-xs font-semibold"
+            :class="auditKind === k.id ? 'bg-brand-500 text-white' : 'bg-gray-100 text-navy-600 hover:bg-gray-200 dark:bg-navy-700 dark:text-navy-200'"
+            @click="auditKind = k.id; loadAudit(1)"
+          >
+            {{ k.label }}
+          </button>
+        </div>
+        <p class="text-xs text-navy-400">Every change to your API set-up, by you or by MaxiLotto.</p>
+      </div>
+      <div class="mt-3 overflow-x-auto">
+        <table class="w-full text-left text-sm">
+          <thead>
+            <tr class="border-b border-gray-100 text-xs uppercase text-navy-400 dark:border-navy-700">
+              <th class="py-2 pr-4">When</th>
+              <th class="py-2 pr-4">Who</th>
+              <th class="py-2 pr-4">What</th>
+              <th class="py-2 pr-4">Details</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-gray-100 dark:divide-navy-700">
+            <tr v-for="(a, idx) in audit.data" :key="`${a.at}-${idx}`">
+              <td class="whitespace-nowrap py-3 pr-4 text-xs text-navy-500">{{ fmtDate(a.at) }}</td>
+              <td class="py-3 pr-4 text-xs">
+                <span class="font-semibold text-navy-700 dark:text-white">{{ a.actor }}</span>
+                <span class="block text-[11px] text-navy-400">{{ actorLabel(a.actorType) }}</span>
+              </td>
+              <td class="py-3 pr-4 text-xs font-medium text-navy-600 dark:text-navy-200">{{ agencyWords(a.description) }}</td>
+              <td class="py-3 pr-4 text-xs text-navy-500">
+                <div v-for="c in a.changes" :key="c.field">{{ c.field }}: {{ c.from ? `${agencyWords(c.from)} → ` : '' }}{{ agencyWords(c.to) ?? '—' }}</div>
+                <div v-if="a.note" class="italic text-navy-400">{{ agencyWords(a.note) }}</div>
+              </td>
+            </tr>
+            <tr v-if="!audit.data.length">
+              <td colspan="4" class="py-8 text-center text-sm text-navy-400">Nothing recorded yet.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <ApiPager v-bind="pagerProps(audit)" noun="entries" @go="loadAudit" />
     </div>
 
-    <!-- Create API Key Modal -->
-    <div v-if="showCreateKeyModal" class="fixed inset-0 z-50 flex items-center justify-center bg-navy-900/60 p-4 backdrop-blur-sm">
-      <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl dark:bg-navy-800">
-        <h3 class="text-lg font-bold text-navy-700 dark:text-white">Create API Key</h3>
-        <p class="mt-1 text-sm text-navy-400">Confirm with your Principal Agent password to issue a new key pair.</p>
+    <!-- New key -->
+    <div v-if="showCreateKeyModal" class="modal-back" @click.self="showCreateKeyModal = false">
+      <form class="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl dark:bg-navy-800" role="dialog" aria-modal="true" aria-labelledby="new-key-title" @submit.prevent="submitCreateKey">
+        <h3 id="new-key-title" class="text-lg font-bold text-navy-700 dark:text-white">New API key</h3>
+        <p class="mt-1 text-sm text-navy-400">Confirm with your sign-in password.</p>
         <div class="mt-4 space-y-3">
-          <div>
-            <label class="text-xs font-semibold text-navy-500">Key Label</label>
-            <input v-model="newKeyLabel" type="text" placeholder="e.g. Production Server 1" class="mt-1 w-full rounded-xl border border-gray-200 px-3 py-2 text-sm dark:border-navy-600 dark:bg-navy-900 dark:text-white" />
-          </div>
-          <div>
-            <label class="text-xs font-semibold text-navy-500">Principal Agent Password</label>
-            <input v-model="newKeyPassword" type="password" class="mt-1 w-full rounded-xl border border-gray-200 px-3 py-2 text-sm dark:border-navy-600 dark:bg-navy-900 dark:text-white" />
-          </div>
+          <label class="block text-xs font-semibold text-navy-500">
+            Name it (so you know where it is used)
+            <input v-model="newKeyLabel" type="text" maxlength="60" placeholder="e.g. Main server" class="field mt-1 w-full" />
+          </label>
+          <label class="block text-xs font-semibold text-navy-500">
+            Your sign-in password
+            <input v-model="newKeyPassword" type="password" autocomplete="current-password" class="field mt-1 w-full" />
+          </label>
         </div>
         <div class="mt-5 flex justify-end gap-2">
-          <button type="button" class="rounded-xl border border-gray-200 px-4 py-2 text-sm font-semibold text-navy-600 dark:border-navy-600 dark:text-navy-200" @click="showCreateKeyModal = false">Cancel</button>
-          <button type="button" class="rounded-xl bg-brand-500 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-600" @click="submitCreateKey">Create Key</button>
+          <button type="button" class="btn-line" @click="showCreateKeyModal = false">Cancel</button>
+          <button type="submit" class="btn-main" :disabled="creatingKey || !newKeyPassword">{{ creatingKey ? 'Making…' : 'Make key' }}</button>
         </div>
-      </div>
+      </form>
     </div>
 
-    <!-- Webhook Delivery Detail Modal -->
-    <div v-if="deliveryDetail" class="fixed inset-0 z-50 flex items-center justify-center bg-navy-900/60 p-4 backdrop-blur-sm">
-      <div class="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl dark:bg-navy-800">
-        <div class="flex items-center justify-between">
-          <h3 class="font-mono text-base font-bold text-navy-700 dark:text-white">{{ deliveryDetail.type }}</h3>
+    <!-- Delivery detail -->
+    <div v-if="deliveryDetail" class="modal-back" @click.self="deliveryDetail = null">
+      <div class="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl dark:bg-navy-800" role="dialog" aria-modal="true">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <h3 class="text-base font-bold text-navy-700 dark:text-white">{{ eventLabel(deliveryDetail.type) }}</h3>
+            <p class="font-mono text-xs text-navy-400">{{ deliveryDetail.type }} · {{ deliveryDetail.id }}</p>
+          </div>
           <button type="button" class="text-sm font-semibold text-navy-400 hover:text-navy-700" @click="deliveryDetail = null">Close</button>
         </div>
-        <p class="mt-1 text-xs text-navy-400">Event ID: {{ deliveryDetail.id }} · Status: {{ deliveryDetail.status }}</p>
+        <div class="mt-3 flex flex-wrap gap-2 text-xs">
+          <span class="rounded-full px-2 py-0.5 font-semibold" :class="deliveryStatusClass(deliveryDetail.status)">{{ deliveryStatusLabel(deliveryDetail.status) }}</span>
+          <span class="text-navy-400">Made {{ fmtDate(deliveryDetail.createdAt) }}</span>
+          <span v-if="deliveryDetail.deliveredAt" class="text-navy-400">· delivered {{ fmtDate(deliveryDetail.deliveredAt) }}</span>
+          <span v-if="deliveryDetail.lastResentAt" class="text-navy-400">· sent again {{ fmtDate(deliveryDetail.lastResentAt) }}{{ deliveryDetail.lastResentBy ? ` by ${deliveryDetail.lastResentBy}` : '' }}</span>
+        </div>
 
-        <p class="mt-4 text-xs font-bold uppercase text-navy-400">Payload</p>
-        <pre class="mt-1 max-h-48 overflow-auto rounded-xl bg-navy-900 p-3 font-mono text-xs text-gray-100">{{ deliveryDetail.body }}</pre>
+        <div class="mt-4 flex items-center justify-between">
+          <p class="text-xs font-bold uppercase text-navy-400">Body</p>
+          <button type="button" class="text-xs font-semibold text-brand-600 hover:underline dark:text-brand-300" @click="copy(deliveryDetail.body)">Copy exactly as sent</button>
+        </div>
+        <pre class="mt-1 max-h-64 overflow-auto rounded-xl bg-navy-900 p-3 font-mono text-xs text-gray-100">{{ prettyBody(deliveryDetail.body) }}</pre>
 
-        <p class="mt-4 text-xs font-bold uppercase text-navy-400">Attempt History ({{ deliveryDetail.attemptHistory.length }})</p>
+        <p class="mt-4 text-xs font-bold uppercase text-navy-400">Tries ({{ deliveryDetail.attemptHistory.length }})</p>
         <div class="mt-2 space-y-2">
           <div v-for="(att, idx) in deliveryDetail.attemptHistory" :key="idx" class="rounded-xl border border-gray-100 p-3 text-xs dark:border-navy-700">
             <div class="flex justify-between font-semibold">
-              <span>HTTP {{ att.httpStatus ?? 'ERR' }} ({{ att.durationMs }} ms)</span>
+              <span :class="att.httpStatus && att.httpStatus < 300 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'">
+                {{ att.httpStatus ? `HTTP ${att.httpStatus}` : 'No answer' }} · {{ att.durationMs }} ms
+              </span>
               <span class="text-navy-400">{{ fmtDate(att.at) }}</span>
             </div>
             <p v-if="att.error" class="mt-1 text-red-600 dark:text-red-400">{{ att.error }}</p>
-            <p v-if="att.responseSnippet" class="mt-1 font-mono text-navy-500">{{ att.responseSnippet }}</p>
+            <p v-if="att.responseSnippet" class="mt-1 break-all font-mono text-navy-500">Your server answered: {{ att.responseSnippet }}</p>
           </div>
-          <p v-if="!deliveryDetail.attemptHistory.length" class="text-xs text-navy-400">No delivery attempts recorded yet.</p>
+          <p v-if="!deliveryDetail.attemptHistory.length" class="text-xs text-navy-400">Not tried yet.</p>
+        </div>
+        <div v-if="view?.status === 'active' && view.webhookUrl" class="mt-4 flex justify-end">
+          <button type="button" class="btn-main" @click="resendOne(deliveryDetail.id, true)">Send again</button>
         </div>
       </div>
     </div>
 
-    <!-- API Customer Detail Modal -->
-    <div v-if="customerDetail" class="fixed inset-0 z-50 flex items-center justify-center bg-navy-900/60 p-4 backdrop-blur-sm">
-      <div class="max-h-[85vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl dark:bg-navy-800 space-y-4">
-        <div class="flex items-start justify-between">
+    <!-- Customer detail -->
+    <div v-if="customerDetail" class="modal-back" @click.self="customerDetail = null">
+      <div class="max-h-[85vh] w-full max-w-xl space-y-4 overflow-y-auto rounded-2xl bg-white p-6 shadow-xl dark:bg-navy-800" role="dialog" aria-modal="true">
+        <div class="flex items-start justify-between gap-3">
           <div>
-            <h3 class="text-lg font-bold text-navy-700 dark:text-white">{{ customerDetail.firstName }} {{ customerDetail.lastName }} (#{{ customerDetail.id }})</h3>
-            <p class="text-xs text-navy-400">{{ customerDetail.email }} <span v-if="customerDetail.phone">· {{ customerDetail.phone }}</span></p>
-            <p v-if="customerDetail.externalReference" class="font-mono text-xs text-navy-500 mt-0.5">External Ref: {{ customerDetail.externalReference }}</p>
+            <h3 class="text-lg font-bold text-navy-700 dark:text-white">{{ customerDetail.firstName }} {{ customerDetail.lastName }} <span class="font-normal text-navy-400">#{{ customerDetail.id }}</span></h3>
+            <p class="text-xs text-navy-400">{{ customerDetail.email }}<span v-if="customerDetail.phone"> · {{ customerDetail.phone }}</span></p>
+            <p v-if="customerDetail.externalReference" class="mt-0.5 font-mono text-xs text-navy-500">Your reference: {{ customerDetail.externalReference }}</p>
           </div>
           <button type="button" class="text-sm font-semibold text-navy-400 hover:text-navy-700" @click="customerDetail = null">Close</button>
         </div>
-        <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <div class="rounded-xl bg-gray-50 p-3 dark:bg-navy-900/60">
-            <p class="text-[11px] uppercase text-navy-400">Tickets</p>
-            <p class="text-base font-bold text-navy-700 dark:text-white">{{ customerDetail.totals.tickets }}</p>
-          </div>
-          <div class="rounded-xl bg-gray-50 p-3 dark:bg-navy-900/60">
-            <p class="text-[11px] uppercase text-navy-400">Staked</p>
-            <p class="text-base font-bold text-navy-700 dark:text-white">{{ money(customerDetail.totals.staked) }}</p>
-          </div>
-          <div class="rounded-xl bg-gray-50 p-3 dark:bg-navy-900/60">
-            <p class="text-[11px] uppercase text-navy-400">Won</p>
-            <p class="text-base font-bold text-emerald-600 dark:text-emerald-400">{{ money(customerDetail.totals.won) }}</p>
-          </div>
-          <div class="rounded-xl bg-gray-50 p-3 dark:bg-navy-900/60">
-            <p class="text-[11px] uppercase text-navy-400">Shop Comm.</p>
-            <p class="text-base font-bold text-brand-600 dark:text-brand-300">{{ money(customerDetail.totals.commission) }}</p>
+
+        <div v-if="customerDetail.status !== 'active'" class="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
+          Blocked by MaxiLotto{{ customerDetail.blockedAt ? ` on ${fmtDate(customerDetail.blockedAt)}` : '' }}{{ customerDetail.blockedReason ? `: ${customerDetail.blockedReason}` : '' }}.
+          New tickets for this customer are refused.
+        </div>
+
+        <div>
+          <p class="eyebrow">All time</p>
+          <div class="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div v-for="f in totalsFigures(customerDetail.totals)" :key="f.label" class="rounded-xl bg-gray-50 p-3 dark:bg-navy-900/60">
+              <p class="text-[11px] uppercase text-navy-400">{{ f.label }}</p>
+              <p class="text-base font-bold" :class="f.cls">{{ f.value }}</p>
+            </div>
           </div>
         </div>
-        <div class="flex items-center justify-between pt-2">
-          <span class="text-xs text-navy-400">Registered: {{ fmtDate(customerDetail.createdAt) }}</span>
-          <button
-            type="button"
-            class="rounded-xl bg-brand-500 px-4 py-2 text-xs font-semibold text-white hover:bg-brand-600"
-            @click="trackCustomerTickets(customerDetail); customerDetail = null"
-          >
-            View Customer Tickets
-          </button>
+
+        <div>
+          <div class="flex flex-wrap items-end gap-2">
+            <label class="filter-label">
+              From
+              <input v-model="customerRange.from" type="date" class="field" />
+            </label>
+            <label class="filter-label">
+              To
+              <input v-model="customerRange.to" type="date" class="field" />
+            </label>
+            <button type="button" class="btn-line" :disabled="!customerRange.from && !customerRange.to" @click="showCustomerPeriod">Show period</button>
+          </div>
+          <div v-if="customerRange.totals" class="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div v-for="f in totalsFigures(customerRange.totals)" :key="f.label" class="rounded-xl border border-gray-100 p-3 dark:border-navy-700">
+              <p class="text-[11px] uppercase text-navy-400">{{ f.label }}</p>
+              <p class="text-base font-bold" :class="f.cls">{{ f.value }}</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <span class="text-xs text-navy-400">Recorded {{ fmtDate(customerDetail.createdAt) }}<span v-if="customerDetail.totals.lastPlayedAt"> · last played {{ fmtDate(customerDetail.totals.lastPlayedAt) }}</span></span>
+          <div class="flex gap-2">
+            <button type="button" class="btn-line" @click="trackCustomerEvents(customerDetail.id)">Events</button>
+            <button type="button" class="btn-main" @click="trackCustomerTickets(customerDetail)">Tickets</button>
+          </div>
         </div>
       </div>
     </div>
 
-    <!-- API Ticket Detail Modal -->
-    <div v-if="ticketDetail" class="fixed inset-0 z-50 flex items-center justify-center bg-navy-900/60 p-4 backdrop-blur-sm">
-      <div class="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl dark:bg-navy-800 space-y-4">
-        <div class="flex items-start justify-between">
+    <!-- Ticket detail -->
+    <div v-if="ticketDetail" class="modal-back" @click.self="ticketDetail = null">
+      <div class="max-h-[85vh] w-full max-w-2xl space-y-4 overflow-y-auto rounded-2xl bg-white p-6 shadow-xl dark:bg-navy-800" role="dialog" aria-modal="true">
+        <div class="flex items-start justify-between gap-3">
           <div>
             <h3 class="text-lg font-bold text-navy-700 dark:text-white">Ticket #{{ ticketDetail.ticketId }} · {{ ticketDetail.game }}</h3>
             <p class="text-xs text-navy-400">
-              Customer: <strong>{{ ticketDetail.customer?.name || `#${ticketDetail.customer?.id ?? '—'}` }}</strong>
+              {{ ticketDetail.drawDate }} · placed {{ fmtDate(ticketDetail.placedAt) }}<span v-if="ticketDetail.reference" class="font-mono"> · ref {{ ticketDetail.reference }}</span>
+            </p>
+            <p class="text-xs text-navy-400">
+              Customer <strong>{{ ticketDetail.customer?.name || `#${ticketDetail.customer?.id ?? '—'}` }}</strong>
               <span v-if="ticketDetail.customer?.externalReference" class="font-mono"> ({{ ticketDetail.customer.externalReference }})</span>
-              <span v-if="ticketDetail.reference" class="font-mono"> · Ref: {{ ticketDetail.reference }}</span>
             </p>
           </div>
           <button type="button" class="text-sm font-semibold text-navy-400 hover:text-navy-700" @click="ticketDetail = null">Close</button>
         </div>
-        <div class="grid grid-cols-2 gap-3 sm:grid-cols-4 text-xs">
+        <div class="grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
           <div class="rounded-xl bg-gray-50 p-3 dark:bg-navy-900/60">
-            <p class="text-navy-400 uppercase">Stake</p>
+            <p class="uppercase text-navy-400">Stake</p>
             <p class="text-sm font-bold text-navy-700 dark:text-white">{{ money(ticketDetail.stake) }}</p>
           </div>
           <div class="rounded-xl bg-gray-50 p-3 dark:bg-navy-900/60">
-            <p class="text-navy-400 uppercase">Commission</p>
+            <p class="uppercase text-navy-400">Commission</p>
             <p class="text-sm font-bold text-emerald-600 dark:text-emerald-400">{{ money(ticketDetail.commission) }}</p>
+            <p v-if="ticketDetail.commissionReversed > 0" class="text-[11px] text-navy-400">taken back {{ money(ticketDetail.commissionReversed) }}</p>
           </div>
           <div class="rounded-xl bg-gray-50 p-3 dark:bg-navy-900/60">
-            <p class="text-navy-400 uppercase">Won</p>
+            <p class="uppercase text-navy-400">Won</p>
             <p class="text-sm font-bold text-navy-700 dark:text-white">{{ money(ticketDetail.wonAmount) }}</p>
+            <p class="text-[11px] text-navy-400">could win {{ money(ticketDetail.possibleWin) }}</p>
           </div>
           <div class="rounded-xl bg-gray-50 p-3 dark:bg-navy-900/60">
-            <p class="text-navy-400 uppercase">Status</p>
-            <p class="text-sm font-bold uppercase text-navy-700 dark:text-white">{{ ticketDetail.status }}{{ ticketDetail.paid ? ' (Paid)' : '' }}</p>
+            <p class="uppercase text-navy-400">Status</p>
+            <p class="text-sm font-bold text-navy-700 dark:text-white">{{ ticketStatusLabel(ticketDetail.status) }}{{ ticketDetail.status === 'won' ? (ticketDetail.paid ? ' · paid' : ' · not paid yet') : '' }}</p>
+            <p v-if="ticketDetail.settledAt" class="text-[11px] text-navy-400">{{ fmtDate(ticketDetail.settledAt) }}</p>
           </div>
         </div>
         <div v-if="ticketDetail.result?.winning?.length" class="rounded-xl bg-emerald-50 p-3 text-xs text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-200">
-          Winning Balls: <strong class="font-mono">{{ ticketDetail.result.winning.join(' - ') }}</strong>
-          <span v-if="ticketDetail.result.machine?.length" class="ml-3">Machine: <strong class="font-mono">{{ ticketDetail.result.machine.join(' - ') }}</strong></span>
+          Winning numbers <strong class="font-mono">{{ ticketDetail.result.winning.join(' · ') }}</strong>
+          <span v-if="ticketDetail.result.machine?.length" class="ml-3">Machine <strong class="font-mono">{{ ticketDetail.result.machine.join(' · ') }}</strong></span>
         </div>
         <table class="w-full text-left text-xs">
           <thead>
             <tr class="border-b border-gray-100 uppercase text-navy-400 dark:border-navy-700">
-              <th class="py-1.5 pr-3">Bet Type</th>
+              <th class="py-1.5 pr-3">Bet type</th>
               <th class="py-1.5 pr-3">Numbers</th>
-              <th class="py-1.5 pr-3">Set</th>
+              <th class="py-1.5 pr-3">Draw set</th>
               <th class="py-1.5 pr-3 text-right">Stake</th>
               <th class="py-1.5 text-right">Won</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-gray-100 dark:divide-navy-700">
             <tr v-for="(b, idx) in ticketDetail.bets" :key="idx">
-              <td class="py-2 pr-3 font-semibold">{{ b.betType }} ({{ b.lines }}L)</td>
-              <td class="py-2 pr-3 font-mono">{{ b.numbers.join(', ') }}<span v-if="b.againstNumbers?.length"> / {{ b.againstNumbers.join(', ') }}</span></td>
-              <td class="py-2 pr-3 uppercase">{{ b.drawSet }}</td>
+              <td class="py-2 pr-3 font-semibold">{{ b.betType }} <span class="font-normal text-navy-400">({{ b.lines }} line{{ b.lines === 1 ? '' : 's' }})</span></td>
+              <td class="py-2 pr-3 font-mono">{{ b.numbers.join(', ') || '—' }}<span v-if="b.againstNumbers?.length"> against {{ b.againstNumbers.join(', ') }}</span></td>
+              <td class="py-2 pr-3">{{ b.drawSet }}</td>
               <td class="py-2 pr-3 text-right">{{ money(b.stake) }}</td>
               <td class="py-2 text-right font-semibold">{{ b.wonAmount > 0 ? money(b.wonAmount) : '—' }}</td>
             </tr>
@@ -1153,9 +1106,15 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import AppIcon, { type IconName } from '@/components/AppIcon.vue'
+import AgencyApiDocs from '@/components/api/AgencyApiDocs.vue'
+import ApiPager from '@/components/api/ApiPager.vue'
+import { agencyWords } from '@/services/agencyWords'
+import { API_EVENTS, eventLabel } from '@/services/apiEvents'
 import {
   agencyApiAccess,
+  partnerApiBase,
   type ShopApiAccessView,
   type ShopApiAuditEntryView,
   type ShopApiCustomerRow,
@@ -1168,29 +1127,37 @@ import {
   type ShopIntegrationTicketSummary,
 } from '@/services/apiAccess'
 
-type TabId = 'overview' | 'settings' | 'webhooks' | 'customers' | 'tickets' | 'docs' | 'audit'
+type TabId = 'overview' | 'settings' | 'webhooks' | 'customers' | 'tickets' | 'docs' | 'try' | 'audit'
 
 const tabs: Array<{ id: TabId; label: string; icon: IconName }> = [
   { id: 'overview', label: 'Overview', icon: 'home' },
-  { id: 'settings', label: 'Keys, IP Whitelist & Webhook', icon: 'shield' },
-  { id: 'webhooks', label: 'Deliveries & Retries', icon: 'refresh' },
+  { id: 'settings', label: 'Keys & Webhook', icon: 'key' },
+  { id: 'webhooks', label: 'Deliveries', icon: 'inbox' },
   { id: 'customers', label: 'Customers', icon: 'users' },
   { id: 'tickets', label: 'Tickets', icon: 'ticket' },
-  { id: 'docs', label: 'Docs & Initiate Attempts', icon: 'code' },
-  { id: 'audit', label: 'Audit', icon: 'report' },
+  { id: 'docs', label: 'Documentation', icon: 'book' },
+  { id: 'try', label: 'Try it', icon: 'play' },
+  { id: 'audit', label: 'History', icon: 'report' },
 ]
 
-const activeTab = ref<TabId>('overview')
+const route = useRoute()
+const router = useRouter()
+const startTab = String(route.query.tab || '')
+const activeTab = ref<TabId>(tabs.some((t) => t.id === startTab) ? (startTab as TabId) : 'overview')
+
 const loading = ref(false)
 const view = ref<ShopApiAccessView | null>(null)
 const detectedIp = ref('')
 const feedback = ref<{ type: 'ok' | 'error'; text: string } | null>(null)
+const failedEvents = ref(0)
+const testDelivered = ref(false)
 
 const ipDraft = ref<string[]>([])
 const newIpInput = ref('')
 const savingIps = ref(false)
 
 const showCreateKeyModal = ref(false)
+const creatingKey = ref(false)
 const newKeyLabel = ref('')
 const newKeyPassword = ref('')
 const createdKey = ref<ShopApiKeyCreated | null>(null)
@@ -1199,211 +1166,108 @@ const webhookUrlInput = ref('')
 const savingWebhook = ref(false)
 const revealedWebhookSecret = ref('')
 const emailInput = ref('')
-const lowBalanceInput = ref('')
+// v-model on a number input gives a number once something is typed, so it is read through lowBalanceText
+const lowBalanceInput = ref<string | number>('')
+const lowBalanceText = computed(() => String(lowBalanceInput.value ?? '').trim())
 
-const deliveryFilter = reactive({ status: '', type: '' })
-const deliveries = ref<ShopIntegrationPage<ShopApiWebhookEventView>>({ data: [], page: 1, pageSize: 25, total: 0, hasMore: false })
+const emptyPage = <T,>(): ShopIntegrationPage<T> => ({ data: [], page: 1, pageSize: 25, total: 0, hasMore: false })
+const pagerProps = <T,>(p: ShopIntegrationPage<T>) => ({ page: p.page, pageSize: p.pageSize, total: p.total, hasMore: p.hasMore })
+
+const deliveryFilter = reactive({ status: '', type: '', apiCustomerId: '', from: '', to: '' })
+const deliveries = ref(emptyPage<ShopApiWebhookEventView>())
 const deliveryDetail = ref<ShopApiWebhookEventDetail | null>(null)
+const deliveryFiltered = computed(() => Object.values(deliveryFilter).some((v) => v !== ''))
 
 const custFilter = reactive({ search: '', status: '' })
-const customers = ref<ShopIntegrationPage<ShopApiCustomerRow>>({ data: [], page: 1, pageSize: 25, total: 0, hasMore: false })
-const customerDetail = ref<ShopIntegrationCustomerDetail | null>(null)
+const customers = ref(emptyPage<ShopApiCustomerRow>())
+type CustomerTotals = ShopApiCustomerRow['totals']
+/** The detail call is the partner API's customer; the block details come from the agency list row */
+const customerDetail = ref<(ShopIntegrationCustomerDetail & { blockedReason?: string | null; blockedAt?: string | null }) | null>(null)
+const customerRange = reactive({ from: '', to: '', totals: null as CustomerTotals | null })
 
 const ticketFilter = reactive({ status: '', from: '', to: '', apiCustomerId: '', customerLabel: '' })
-const tickets = ref<ShopIntegrationPage<ShopIntegrationTicketSummary>>({ data: [], page: 1, pageSize: 25, total: 0, hasMore: false })
+const tickets = ref(emptyPage<ShopIntegrationTicketSummary>())
 const ticketDetail = ref<ShopIntegrationTicket | null>(null)
 
-const audit = ref<ShopIntegrationPage<ShopApiAuditEntryView>>({ data: [], page: 1, pageSize: 25, total: 0, hasMore: false })
+const auditKinds = [
+  { id: 'all', label: 'Everything' },
+  { id: 'settings', label: 'Set-up' },
+  { id: 'customers', label: 'Customers' },
+] as const
+const auditKind = ref<(typeof auditKinds)[number]['id']>('all')
+const audit = ref(emptyPage<ShopApiAuditEntryView>())
 
-const apiOrigin = computed(() => {
-  const base = String(import.meta.env.VITE_APP_API_URL || window.location.origin)
-  return base.endsWith('/') ? base.slice(0, -1) : base
+// ------------------------------------------------------------------ derived
+
+const activeKeys = computed(() => view.value?.keys.filter((k) => k.active).length ?? 0)
+const ipsChanged = computed(() => JSON.stringify(ipDraft.value) !== JSON.stringify(view.value?.allowedIps ?? []))
+
+const eventOn = (type: string) => {
+  const ev = API_EVENTS.find((e) => e.type === type)
+  return Boolean(ev?.always) || (view.value?.permissions?.webhookEvents ?? []).includes(type)
+}
+const receivedEvents = computed(() => API_EVENTS.filter((e) => eventOn(e.type)))
+
+const webhookHealth = computed(() => {
+  const v = view.value
+  if (!v?.webhookUrl) return { text: 'No address set', cls: 'text-navy-400' }
+  const n = v.webhookFailuresInARow
+  if (n >= 3) return { text: `Failing: last ${n} tries were refused`, cls: 'text-red-600 dark:text-red-400' }
+  if (n > 0) return { text: `${n} recent ${n === 1 ? 'try' : 'tries'} refused`, cls: 'text-amber-600 dark:text-amber-400' }
+  return { text: 'Working', cls: 'text-emerald-600 dark:text-emerald-400' }
 })
 
-const pg = reactive({
-  apiKey: '',
-  apiSecret: '',
-  token: '',
-  method: 'GET' as 'GET' | 'POST' | 'PUT',
-  path: '/api/integration/v1/account',
-  body: '',
-  running: false,
-  result: null as { status: number; durationMs: number; data: unknown } | null,
+const setupSteps = computed(() => {
+  const v = view.value
+  if (!v) return []
+  return [
+    { text: 'Make an API key', hint: 'Your server logs in with it.', done: v.keys.some((k) => k.active), tab: 'settings' as TabId, action: 'Make key' },
+    { text: 'Set your webhook address', hint: 'So you hear about wins, cancellations and payouts.', done: Boolean(v.webhookUrl), tab: 'settings' as TabId, action: 'Set address' },
+    { text: 'Receive a test event', hint: 'Send one and check it shows as delivered.', done: testDelivered.value, tab: 'webhooks' as TabId, action: 'Deliveries' },
+    { text: 'Whitelist your server addresses', hint: 'Then only your servers can call.', done: v.allowedIps.length > 0, tab: 'settings' as TabId, action: 'Whitelist', optional: true },
+    { text: 'Set a low-balance alert', hint: 'Hear before tickets start failing.', done: v.lowBalanceAlert != null, tab: 'settings' as TabId, action: 'Set alert', optional: true },
+    { text: 'Record your first customer and ticket', hint: 'Follow the quick start in the documentation.', done: v.apiCustomers > 0, tab: 'docs' as TabId, action: 'Read how' },
+  ]
+})
+const setupDone = computed(() => setupSteps.value.filter((s) => s.done).length)
+
+const allowances = computed(() => {
+  const p = view.value?.permissions
+  const v = view.value
+  const naira = (n?: number | null) => (n == null ? 'No limit' : money(n))
+  return [
+    { label: 'Record customers', value: p?.createCustomers ? 'Allowed' : 'Not allowed', on: Boolean(p?.createCustomers) },
+    { label: 'Place tickets', value: p?.play ? 'Allowed' : 'Not allowed', on: Boolean(p?.play) },
+    { label: 'Cancel tickets', value: p?.cancel ? `Within ${p.cancelWindowMinutes} min` : 'Not allowed', on: Boolean(p?.cancel) },
+    { label: 'Withdraw through the API', value: p?.requestPayouts ? 'Allowed' : 'Not allowed', on: Boolean(p?.requestPayouts) },
+    { label: 'Winnings', value: p?.autoSettleWinningsToWallet ? 'Paid in automatically' : 'Cash out each ticket', on: true },
+    { label: 'Most per ticket / day', value: `${naira(p?.maxStakePerTicket)} / ${naira(p?.dailyStakeLimit)}`, on: true },
+    { label: 'Requests', value: `${v?.requestsPerMinute ?? 0} a minute`, on: true },
+    { label: 'Tokens last', value: `${v?.tokenMinutes ?? 0} minutes`, on: true },
+  ]
 })
 
-const presets = [
-  { label: 'GET Account', method: 'GET' as const, path: '/api/integration/v1/account', body: '' },
-  { label: 'GET Balance', method: 'GET' as const, path: '/api/integration/v1/balance', body: '' },
-  { label: 'GET Draws', method: 'GET' as const, path: '/api/integration/v1/daily-games', body: '' },
-  { label: 'GET Bet Types', method: 'GET' as const, path: '/api/integration/v1/bet-types', body: '' },
-  {
-    label: 'POST Customer',
-    method: 'POST' as const,
-    path: '/api/integration/v1/customers',
-    body: JSON.stringify({ firstName: 'Ada', lastName: 'Obi', email: 'ada.test@example.com', externalReference: 'usr_101' }, null, 2),
-  },
-  {
-    label: 'POST Express Forecast',
-    method: 'POST' as const,
-    path: '/api/integration/v1/tickets',
-    body: JSON.stringify(
-      {
-        reference: `try-${Date.now()}`,
-        customerId: 1,
-        dailyGameId: 1,
-        type: 'single',
-        bets: [{ betTypeId: 2, numbers: [12, 34, 71], stakePerLine: 100, drawSet: 'winning' }],
-      },
-      null,
-      2,
-    ),
-  },
-  {
-    label: 'POST Verify Webhook',
-    method: 'POST' as const,
-    path: '/api/integration/v1/webhooks/verify',
-    body: JSON.stringify(
-      {
-        timestamp: String(Math.floor(Date.now() / 1000)),
-        signature: 'v1=replace_with_X-MaxiLotto-Signature',
-        body: '{"id":"evt_sample","type":"webhook.test","createdAt":"2026-12-20T20:00:00+01:00","data":{"ok":true}}',
-      },
-      null,
-      2,
-    ),
-  },
-]
-
-const webhookDocLang = ref<'node' | 'python' | 'php' | 'csharp'>('node')
-const webhookLangs = [
-  { id: 'node' as const, label: 'Node.js' },
-  { id: 'python' as const, label: 'Python' },
-  { id: 'php' as const, label: 'PHP' },
-  { id: 'csharp' as const, label: 'C#' },
-]
-
-const webhookSnippets: Record<'node' | 'python' | 'php' | 'csharp', string> = {
-  node: `const crypto = require('crypto');
-
-// Capture raw body BEFORE express.json(), e.g. app.post('/webhooks', express.raw({ type: 'application/json' }), ...)
-function isValidWebhook(req, webhookSecret) {
-  const ts = req.header('X-MaxiLotto-Timestamp') || '';
-  const sig = req.header('X-MaxiLotto-Signature') || '';
-  const age = Math.abs(Math.floor(Date.now() / 1000) - Number(ts));
-  if (!Number.isFinite(age) || age > 300) return false; // reject old/replayed requests
-
-  const rawBody = Buffer.isBuffer(req.body) ? req.body.toString('utf8') : String(req.body);
-  const expected = 'v1=' + crypto.createHmac('sha256', webhookSecret).update(\`\${ts}.\${rawBody}\`).digest('hex');
-  return expected.length === sig.length && crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(sig));
-}`,
-  python: `import hmac, hashlib, time
-
-def is_valid_webhook(headers, raw_body: bytes, webhook_secret: str) -> bool:
-    ts = headers.get("X-MaxiLotto-Timestamp", "")
-    sig = headers.get("X-MaxiLotto-Signature", "")
-    if not ts.isdigit() or abs(time.time() - int(ts)) > 300:
-        return False
-    signed = f"{ts}.".encode("utf-8") + raw_body
-    expected = "v1=" + hmac.new(webhook_secret.encode("utf-8"), signed, hashlib.sha256).hexdigest()
-    return hmac.compare_digest(expected, sig)`,
-  php: `<?php
-function isValidWebhook(string $webhookSecret): bool {
-    $ts = $_SERVER['HTTP_X_MAXILOTTO_TIMESTAMP'] ?? '';
-    $sig = $_SERVER['HTTP_X_MAXILOTTO_SIGNATURE'] ?? '';
-    if (!ctype_digit($ts) || abs(time() - (int)$ts) > 300) return false;
-
-    $rawBody = file_get_contents('php://input');
-    $expected = 'v1=' . hash_hmac('sha256', $ts . '.' . $rawBody, $webhookSecret);
-    return hash_equals($expected, $sig);
-}`,
-  csharp: `using System.Security.Cryptography;
-using System.Text;
-
-static bool IsValidWebhook(string ts, string sig, string rawBody, string webhookSecret)
-{
-    if (!long.TryParse(ts, out var unix) || Math.Abs(DateTimeOffset.UtcNow.ToUnixTimeSeconds() - unix) > 300)
-        return false;
-    var mac = HMACSHA256.HashData(Encoding.UTF8.GetBytes(webhookSecret), Encoding.UTF8.GetBytes($"{ts}.{rawBody}"));
-    var expected = "v1=" + Convert.ToHexString(mac).ToLowerInvariant();
-    return CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(expected), Encoding.ASCII.GetBytes(sig));
-}`,
-}
-
-const activeWebhookSnippet = computed(() => webhookSnippets[webhookDocLang.value])
-
-const copyWebhookSnippet = async () => {
-  try {
-    await navigator.clipboard.writeText(activeWebhookSnippet.value)
-    notify('ok', 'Verification code copied.')
-  } catch {
-    notify('error', 'Could not copy automatically.')
-  }
-}
-
-const whTest = reactive({
-  secret: '',
-  timestamp: '',
-  signature: '',
-  body: '',
-  valid: false,
-  result: '',
-})
-
-const computeHmacHex = async (secret: string, message: string) => {
-  const enc = new TextEncoder()
-  const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
-  const sigBuf = await crypto.subtle.sign('HMAC', key, enc.encode(message))
-  return Array.from(new Uint8Array(sigBuf))
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('')
-}
-
-const fillSampleWebhookVerify = async () => {
-  const ts = String(Math.floor(Date.now() / 1000))
-  const secret = revealedWebhookSecret.value || whTest.secret || 'whsec_sample_test_secret'
-  const body = JSON.stringify({
-    id: 'evt_sample123456',
-    type: 'ticket.won',
-    createdAt: new Date().toISOString(),
-    data: { ticketId: 9001, wonAmount: 24000, paid: true },
-  })
-  whTest.secret = secret
-  whTest.timestamp = ts
-  whTest.body = body
-  whTest.signature = 'v1=' + (await computeHmacHex(secret, `${ts}.${body}`))
-  await runBrowserWebhookCheck()
-}
-
-const runBrowserWebhookCheck = async () => {
-  const tsNum = Number(whTest.timestamp.trim())
-  if (!whTest.secret || !Number.isFinite(tsNum)) {
-    whTest.valid = false
-    whTest.result = 'Enter your signing secret and Unix timestamp.'
-    return
-  }
-  const age = Math.abs(Math.floor(Date.now() / 1000) - tsNum)
-  const expected = 'v1=' + (await computeHmacHex(whTest.secret, `${whTest.timestamp.trim()}.${whTest.body}`))
-  const sigMatch = expected.toLowerCase() === whTest.signature.trim().toLowerCase()
-  if (!sigMatch) {
-    whTest.valid = false
-    whTest.result = `Mismatch. Expected ${expected.slice(0, 18)}...`
-  } else if (age > 300) {
-    whTest.valid = false
-    whTest.result = `Signature matches, but timestamp is ${age}s old (> 300s replay limit).`
-  } else {
-    whTest.valid = true
-    whTest.result = `Valid signature (timestamp ${age}s old, within 300s window).`
-  }
-}
+// ------------------------------------------------------------------ helpers
 
 const errMsg = (err: unknown) => {
   const e = err as { response?: { data?: { error?: { message?: string }; message?: string } }; message?: string }
-  return e?.response?.data?.error?.message || e?.response?.data?.message || e?.message || 'Request failed.'
+  return agencyWords(e?.response?.data?.error?.message || e?.response?.data?.message || e?.message || 'Something went wrong. Please try again.')
 }
 
 const notify = (type: 'ok' | 'error', text: string) => {
   feedback.value = { type, text }
 }
+
+const copy = async (text: string) => {
+  try {
+    await navigator.clipboard.writeText(text)
+    notify('ok', 'Copied.')
+  } catch {
+    notify('error', 'Could not copy automatically; select the text and copy it.')
+  }
+}
+
+// ------------------------------------------------------------------ loading
 
 const loadOverview = async () => {
   loading.value = true
@@ -1415,6 +1279,7 @@ const loadOverview = async () => {
     webhookUrlInput.value = ov.webhookUrl ?? ''
     emailInput.value = ov.notificationEmail ?? ''
     lowBalanceInput.value = ov.lowBalanceAlert != null ? String(ov.lowBalanceAlert) : ''
+    if (ov.status !== 'none') await loadDeliveryCounts()
   } catch (err) {
     notify('error', errMsg(err))
   } finally {
@@ -1422,12 +1287,66 @@ const loadOverview = async () => {
   }
 }
 
-const switchTab = async (tab: TabId) => {
-  activeTab.value = tab
+/** Two one-row reads: how many events failed, and whether a test event ever arrived */
+const loadDeliveryCounts = async () => {
+  const [failed, test] = await Promise.all([
+    agencyApiAccess.listDeliveries({ status: 'failed', page: 1, pageSize: 1 }).catch(() => null),
+    agencyApiAccess.listDeliveries({ type: 'webhook.test', status: 'delivered', page: 1, pageSize: 1 }).catch(() => null),
+  ])
+  failedEvents.value = failed?.total ?? 0
+  testDelivered.value = (test?.total ?? 0) > 0
+}
+
+const loadTab = async (tab: TabId) => {
   if (tab === 'webhooks') await loadDeliveries(1)
   else if (tab === 'customers') await loadCustomers(1)
   else if (tab === 'tickets') await loadTickets(1)
   else if (tab === 'audit') await loadAudit(1)
+}
+
+const refreshAll = async () => {
+  await loadOverview()
+  await loadTab(activeTab.value)
+}
+
+const switchTab = async (tab: TabId) => {
+  activeTab.value = tab
+  // The tab is kept in the address, so a refresh or a shared link opens the same tab
+  router.replace({ query: { ...route.query, tab: tab === 'overview' ? undefined : tab } }).catch(() => undefined)
+  await loadTab(tab)
+}
+
+// ------------------------------------------------------------------ keys and settings
+
+const openKeyModal = () => {
+  newKeyLabel.value = ''
+  newKeyPassword.value = ''
+  showCreateKeyModal.value = true
+}
+
+const submitCreateKey = async () => {
+  creatingKey.value = true
+  try {
+    createdKey.value = await agencyApiAccess.createKey(newKeyLabel.value.trim(), newKeyPassword.value)
+    showCreateKeyModal.value = false
+    newKeyPassword.value = ''
+    await loadOverview()
+    notify('ok', 'Key made. Copy the secret now.')
+  } catch (err) {
+    notify('error', errMsg(err))
+  } finally {
+    creatingKey.value = false
+  }
+}
+
+const revokeKey = async (keyId: string) => {
+  if (!window.confirm(`Revoke key ${keyId}? Anything still using it stops working at once.`)) return
+  try {
+    view.value = await agencyApiAccess.revokeKey(keyId, 'Revoked on the agency web')
+    notify('ok', `Key ${keyId} revoked.`)
+  } catch (err) {
+    notify('error', errMsg(err))
+  }
 }
 
 const appendIp = () => {
@@ -1439,7 +1358,7 @@ const appendIp = () => {
 
 const addMyCurrentIp = async () => {
   const ip = detectedIp.value || (await agencyApiAccess.myIp().catch(() => ''))
-  if (!ip) return notify('error', 'Could not detect your current IP address.')
+  if (!ip) return notify('error', "Could not find this computer's address.")
   detectedIp.value = ip
   if (!ipDraft.value.includes(ip)) ipDraft.value.push(ip)
 }
@@ -1449,7 +1368,7 @@ const saveAllowedIps = async () => {
   try {
     view.value = await agencyApiAccess.updateAllowedIps(ipDraft.value)
     ipDraft.value = [...view.value.allowedIps]
-    notify('ok', view.value.allowedIps.length ? `Saved ${view.value.allowedIps.length} whitelisted IP(s).` : 'IP whitelist cleared (all IPs permitted).')
+    notify('ok', view.value.allowedIps.length ? `Whitelist saved: ${view.value.allowedIps.length} address(es).` : 'Whitelist emptied: any address may call.')
   } catch (err) {
     notify('error', errMsg(err))
   } finally {
@@ -1462,38 +1381,14 @@ const quickWhitelistAndSave = async () => {
   await saveAllowedIps()
 }
 
-const ipMatchesLikely = (ip: string, list: string[]) => list.some((entry) => entry === ip || entry.startsWith(`${ip.split('.').slice(0, 3).join('.')}.`))
-
-const submitCreateKey = async () => {
-  try {
-    createdKey.value = await agencyApiAccess.createKey(newKeyLabel.value, newKeyPassword.value)
-    showCreateKeyModal.value = false
-    newKeyLabel.value = ''
-    newKeyPassword.value = ''
-    await loadOverview()
-    notify('ok', 'New API key created.')
-  } catch (err) {
-    notify('error', errMsg(err))
-  }
-}
-
-const revokeKey = async (keyId: string) => {
-  if (!window.confirm(`Revoke API key ${keyId}? Calls using it will stop immediately.`)) return
-  try {
-    view.value = await agencyApiAccess.revokeKey(keyId, 'Revoked in AgencyWeb')
-    notify('ok', `API key ${keyId} revoked.`)
-  } catch (err) {
-    notify('error', errMsg(err))
-  }
-}
-
 const saveWebhook = async () => {
   savingWebhook.value = true
   try {
     const res = await agencyApiAccess.setWebhook(webhookUrlInput.value.trim() || null)
     view.value = res.view
-    revealedWebhookSecret.value = res.secret?.secret ?? ''
-    notify('ok', 'Webhook URL saved.')
+    webhookUrlInput.value = res.view.webhookUrl ?? ''
+    if (res.secret?.secret) revealedWebhookSecret.value = res.secret.secret
+    notify('ok', res.view.webhookUrl ? 'Webhook address saved.' : 'Webhook address removed: events are no longer sent.')
   } catch (err) {
     notify('error', errMsg(err))
   } finally {
@@ -1502,12 +1397,12 @@ const saveWebhook = async () => {
 }
 
 const rotateWebhookSecret = async () => {
-  if (!window.confirm('Rotate your webhook signing secret? Update your server with the new secret right away.')) return
+  if (!window.confirm('Make a new signing secret? The old one stops working at once, so put the new one on your server straight away.')) return
   try {
     const res = await agencyApiAccess.rotateWebhookSecret()
     revealedWebhookSecret.value = res.secret
     await loadOverview()
-    notify('ok', 'Webhook secret rotated.')
+    notify('ok', 'New signing secret made. Copy it now.')
   } catch (err) {
     notify('error', errMsg(err))
   }
@@ -1516,7 +1411,7 @@ const rotateWebhookSecret = async () => {
 const sendTestWebhook = async () => {
   try {
     const res = await agencyApiAccess.testWebhook()
-    notify('ok', `Test webhook queued (Event ID: ${res.eventId}).`)
+    notify('ok', `Test event ${res.eventId} is on its way. It shows on the Deliveries tab within a minute.`)
     if (activeTab.value === 'webhooks') await loadDeliveries(1)
   } catch (err) {
     notify('error', errMsg(err))
@@ -1526,28 +1421,51 @@ const sendTestWebhook = async () => {
 const saveEmail = async () => {
   try {
     view.value = await agencyApiAccess.setEmail(emailInput.value.trim() || null)
-    notify('ok', 'Notification email saved.')
+    emailInput.value = view.value.notificationEmail ?? ''
+    notify('ok', `Notices now go to ${view.value.noticesGoTo}.`)
   } catch (err) {
     notify('error', errMsg(err))
   }
 }
 
 const saveLowBalance = async () => {
+  const raw = lowBalanceText.value
+  const val = raw === '' ? null : Number(raw)
+  if (val != null && (!Number.isFinite(val) || val < 0)) return notify('error', 'Enter an amount of 0 or more, or leave it empty to switch the alert off.')
   try {
-    const val = lowBalanceInput.value.trim() === '' ? null : Number(lowBalanceInput.value)
     view.value = await agencyApiAccess.setLowBalanceAlert(val)
-    notify('ok', 'Low-balance alert updated.')
+    notify('ok', val == null ? 'Low-balance alert switched off.' : `You will be alerted below ${money(val)}.`)
   } catch (err) {
     notify('error', errMsg(err))
   }
 }
 
+// ------------------------------------------------------------------ deliveries
+
+const idOrUndefined = (s: string) => {
+  const n = Number(s)
+  return Number.isInteger(n) && n > 0 ? n : undefined
+}
+
 const loadDeliveries = async (page: number) => {
   try {
-    deliveries.value = await agencyApiAccess.listDeliveries({ ...deliveryFilter, page, pageSize: 25 })
+    deliveries.value = await agencyApiAccess.listDeliveries({
+      status: deliveryFilter.status || undefined,
+      type: deliveryFilter.type || undefined,
+      apiCustomerId: idOrUndefined(deliveryFilter.apiCustomerId),
+      from: deliveryFilter.from || undefined,
+      to: deliveryFilter.to || undefined,
+      page,
+      pageSize: 25,
+    })
   } catch (err) {
     notify('error', errMsg(err))
   }
+}
+
+const clearDeliveryFilter = async () => {
+  Object.assign(deliveryFilter, { status: '', type: '', apiCustomerId: '', from: '', to: '' })
+  await loadDeliveries(1)
 }
 
 const inspectDelivery = async (id: string) => {
@@ -1558,39 +1476,44 @@ const inspectDelivery = async (id: string) => {
   }
 }
 
-const resendOne = async (id: string) => {
+const resendOne = async (id: string, fromDetail = false) => {
   try {
     await agencyApiAccess.resendDelivery(id)
+    if (fromDetail) deliveryDetail.value = await agencyApiAccess.getDelivery(id)
     await loadDeliveries(deliveries.value.page || 1)
-    notify('ok', 'Webhook delivery re-queued.')
+    notify('ok', 'The event is being sent again.')
   } catch (err) {
     notify('error', errMsg(err))
   }
 }
 
 const resendAllFailed = async () => {
+  if (!window.confirm('Send every failed event of the last 30 days again? Do this after fixing your server.')) return
   try {
     const res = await agencyApiAccess.resendFailed()
-    await loadDeliveries(1)
-    notify('ok', `Re-queued ${res.queued} failed webhook event(s).`)
+    await Promise.all([loadDeliveries(1), loadDeliveryCounts()])
+    notify('ok', res.totalFailed ? `${res.queued} of ${res.totalFailed} failed event(s) are being sent again.` : 'There are no failed events.')
   } catch (err) {
     notify('error', errMsg(err))
   }
 }
+
+const trackCustomerEvents = async (customerId: number) => {
+  customerDetail.value = null
+  Object.assign(deliveryFilter, { status: '', type: '', apiCustomerId: String(customerId), from: '', to: '' })
+  await switchTab('webhooks')
+}
+
+// ------------------------------------------------------------------ customers and tickets
 
 const loadCustomers = async (page: number) => {
   try {
-    customers.value = await agencyApiAccess.listCustomers({ ...custFilter, page, pageSize: 25 })
-  } catch (err) {
-    notify('error', errMsg(err))
-  }
-}
-
-const toggleCustomerBlock = async (c: ShopApiCustomerRow) => {
-  try {
-    if (c.status === 'active') await agencyApiAccess.blockCustomer(c.id, 'Blocked from AgencyWeb')
-    else await agencyApiAccess.unblockCustomer(c.id, 'Unblocked from AgencyWeb')
-    await loadCustomers(customers.value.page || 1)
+    customers.value = await agencyApiAccess.listCustomers({
+      search: custFilter.search.trim() || undefined,
+      status: custFilter.status || undefined,
+      page,
+      pageSize: 25,
+    })
   } catch (err) {
     notify('error', errMsg(err))
   }
@@ -1598,7 +1521,7 @@ const toggleCustomerBlock = async (c: ShopApiCustomerRow) => {
 
 const downloadCustomersCsv = async () => {
   try {
-    const blob = await agencyApiAccess.exportCustomersCsv({ ...custFilter })
+    const blob = await agencyApiAccess.exportCustomersCsv({ search: custFilter.search.trim() || undefined, status: custFilter.status || undefined })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
@@ -1610,14 +1533,42 @@ const downloadCustomersCsv = async () => {
   }
 }
 
+const inspectCustomer = async (id: number) => {
+  Object.assign(customerRange, { from: '', to: '', totals: null })
+  try {
+    const detail = await agencyApiAccess.getCustomer(id)
+    const row = customers.value.data.find((c) => c.id === id)
+    customerDetail.value = { ...detail, blockedReason: row?.blockedReason ?? null, blockedAt: row?.blockedAt ?? null }
+  } catch (err) {
+    notify('error', errMsg(err))
+  }
+}
+
+/** The same call with from–to answers that period's totals */
+const showCustomerPeriod = async () => {
+  if (!customerDetail.value) return
+  try {
+    const period = await agencyApiAccess.getCustomer(customerDetail.value.id, customerRange.from, customerRange.to)
+    customerRange.totals = period.totals
+  } catch (err) {
+    notify('error', errMsg(err))
+  }
+}
+
+const totalsFigures = (t: CustomerTotals) => [
+  { label: 'Tickets', value: t.tickets.toLocaleString(), cls: 'text-navy-700 dark:text-white' },
+  { label: 'Staked', value: money(t.staked), cls: 'text-navy-700 dark:text-white' },
+  { label: 'Won', value: money(t.won), cls: 'text-emerald-600 dark:text-emerald-400' },
+  { label: 'Commission', value: money(t.commission), cls: 'text-brand-600 dark:text-brand-300' },
+]
+
 const loadTickets = async (page: number) => {
   try {
-    const parsedId = Number(ticketFilter.apiCustomerId)
     tickets.value = await agencyApiAccess.listTickets({
       status: ticketFilter.status || undefined,
       from: ticketFilter.from || undefined,
       to: ticketFilter.to || undefined,
-      apiCustomerId: Number.isInteger(parsedId) && parsedId > 0 ? parsedId : undefined,
+      apiCustomerId: idOrUndefined(ticketFilter.apiCustomerId),
       page,
       pageSize: 25,
     })
@@ -1626,19 +1577,11 @@ const loadTickets = async (page: number) => {
   }
 }
 
-const inspectCustomer = async (id: number) => {
-  try {
-    customerDetail.value = await agencyApiAccess.getCustomer(id)
-  } catch (err) {
-    notify('error', errMsg(err))
-  }
-}
-
-const trackCustomerTickets = async (c: ShopApiCustomerRow) => {
+const trackCustomerTickets = async (c: Pick<ShopApiCustomerRow, 'id' | 'firstName' | 'lastName' | 'externalReference'>) => {
+  customerDetail.value = null
   ticketFilter.apiCustomerId = String(c.id)
   ticketFilter.customerLabel = `${c.firstName} ${c.lastName} (#${c.id})${c.externalReference ? ` · ${c.externalReference}` : ''}`
-  activeTab.value = 'tickets'
-  await loadTickets(1)
+  await switchTab('tickets')
 }
 
 const trackCustomerBySummary = async (c: NonNullable<ShopIntegrationTicketSummary['customer']>) => {
@@ -1663,38 +1606,112 @@ const inspectTicket = async (ticketId: number) => {
 
 const loadAudit = async (page: number) => {
   try {
-    audit.value = await agencyApiAccess.listAudit({ page, pageSize: 25 })
+    audit.value = await agencyApiAccess.listAudit({ page, pageSize: 25, kind: auditKind.value === 'all' ? undefined : auditKind.value })
   } catch (err) {
     notify('error', errMsg(err))
   }
 }
 
-const useCreatedKeyInPlayground = () => {
+// ------------------------------------------------------------------ try it
+
+const apiBase = partnerApiBase()
+
+interface Preset {
+  label: string
+  method: 'GET' | 'POST'
+  path: string
+  body?: () => unknown
+  note?: string
+}
+
+const presets: Preset[] = [
+  { label: 'Account', method: 'GET', path: '/account' },
+  { label: 'Balance', method: 'GET', path: '/balance' },
+  { label: 'Open draws', method: 'GET', path: '/daily-games' },
+  { label: 'Bet types', method: 'GET', path: '/bet-types' },
+  { label: 'Customers', method: 'GET', path: '/customers?page=1&pageSize=10' },
+  {
+    label: 'Record customer',
+    method: 'POST',
+    path: '/customers',
+    body: () => ({ firstName: 'Test', lastName: 'Customer', email: `test.${Date.now()}@example.com`, externalReference: `test-${Date.now()}` }),
+  },
+  {
+    label: 'Place ticket',
+    method: 'POST',
+    path: '/tickets',
+    body: () => ({
+      reference: `try-${Date.now()}`,
+      customerId: 0,
+      dailyGameId: 0,
+      type: 'single',
+      bets: [{ betTypeId: 0, numbers: [12, 34], stakePerLine: 50, drawSet: 'winning' }],
+    }),
+    note: 'Put in a customerId from Customers, a dailyGameId from Open draws and a betTypeId from Bet types first. The stake is charged to your agency wallet.',
+  },
+  { label: 'Tickets', method: 'GET', path: '/tickets?page=1&pageSize=10' },
+  { label: 'Commissions', method: 'GET', path: '/commissions' },
+  { label: 'Webhook events', method: 'GET', path: '/webhooks/events?page=1&pageSize=10' },
+  {
+    label: 'Check a signature',
+    method: 'POST',
+    path: '/webhooks/verify',
+    body: () => ({ timestamp: String(Math.floor(Date.now() / 1000)), signature: 'v1=paste the X-MaxiLotto-Signature header', body: 'paste the body exactly as received' }),
+  },
+]
+
+const pg = reactive({
+  apiKey: '',
+  apiSecret: '',
+  token: '',
+  method: 'GET' as 'GET' | 'POST',
+  path: '/account',
+  body: '',
+  running: false,
+  result: null as { status: number; durationMs: number; data: unknown } | null,
+})
+const presetNote = ref('')
+
+const resultCode = computed(() => {
+  const d = pg.result?.data as { error?: { code?: string } } | null | undefined
+  return d?.error?.code ?? ''
+})
+
+const applyPreset = (p: Preset) => {
+  pg.method = p.method
+  pg.path = p.path
+  pg.body = p.body ? JSON.stringify(p.body(), null, 2) : ''
+  presetNote.value = p.note ?? ''
+}
+
+const useCreatedKeyInConsole = async () => {
   if (!createdKey.value) return
   pg.apiKey = createdKey.value.keyId
   pg.apiSecret = createdKey.value.secret
-  activeTab.value = 'docs'
+  pg.token = ''
+  await switchTab('try')
 }
 
-const applyPreset = (p: (typeof presets)[number]) => {
-  pg.method = p.method
-  pg.path = p.path
-  pg.body = p.method === 'POST' && p.path.endsWith('/tickets') ? p.body.replace(/try-\d+/, `try-${Date.now()}`) : p.body
+const callPartnerApi = async (method: 'GET' | 'POST', path: string, body?: unknown) => {
+  const clean = path.trim().replace(/^\/+/, '')
+  try {
+    return await agencyApiAccess.runPlaygroundAttempt({ method, path: `api/integration/v1/${clean}`, token: pg.token, body })
+  } catch (err) {
+    // No answer at all: the address cannot be reached from this browser
+    return { status: 0, durationMs: 0, data: { error: { code: 'no_answer', message: (err as Error)?.message || 'No answer from the API.' } } }
+  }
 }
 
 const playgroundLogin = async () => {
   pg.running = true
   try {
-    const res = await agencyApiAccess.runPlaygroundAttempt({
-      method: 'POST',
-      path: '/api/integration/v1/login',
-      body: { apiKey: pg.apiKey.trim(), apiSecret: pg.apiSecret },
-    })
+    pg.token = ''
+    const res = await callPartnerApi('POST', '/login', { apiKey: pg.apiKey.trim(), apiSecret: pg.apiSecret })
     pg.result = res
     const d = res.data as { accessToken?: string }
     if (res.status >= 200 && res.status < 300 && d?.accessToken) {
       pg.token = d.accessToken
-      notify('ok', 'Authenticated! Bearer token loaded for playground calls.')
+      notify('ok', 'Logged in. Pick a call and send it.')
     }
   } finally {
     pg.running = false
@@ -1702,23 +1719,22 @@ const playgroundLogin = async () => {
 }
 
 const runAttempt = async () => {
+  let parsed: unknown = undefined
+  if (pg.method === 'POST' && pg.body.trim()) {
+    try {
+      parsed = JSON.parse(pg.body)
+    } catch {
+      notify('error', 'The body is not valid JSON.')
+      return
+    }
+  }
+  if (!pg.token && !pg.path.trim().replace(/^\/+/, '').startsWith('login')) {
+    notify('error', 'Log in first (step 1): every call except /login needs the token.')
+    return
+  }
   pg.running = true
   try {
-    let parsed: unknown = undefined
-    if (pg.method !== 'GET' && pg.body.trim()) {
-      try {
-        parsed = JSON.parse(pg.body)
-      } catch {
-        notify('error', 'Request body is not valid JSON.')
-        return
-      }
-    }
-    pg.result = await agencyApiAccess.runPlaygroundAttempt({
-      method: pg.method,
-      path: pg.path.trim(),
-      token: pg.token,
-      body: parsed,
-    })
+    pg.result = await callPartnerApi(pg.method, pg.path, parsed)
   } finally {
     pg.running = false
   }
@@ -1732,10 +1748,22 @@ const formatJson = (v: unknown) => {
   }
 }
 
+const prettyBody = (body: string) => {
+  try {
+    return JSON.stringify(JSON.parse(body), null, 2)
+  } catch {
+    return body
+  }
+}
+
+// ------------------------------------------------------------------ formatting
+
 const money = (n: number) => `₦${Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 const fmtDate = (iso?: string | null) => (iso ? new Date(iso).toLocaleString() : '—')
+const fmtDay = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString() : '')
+const fmtTime = (iso?: string | null) => (iso ? new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '')
 
-const statusLabel = (s: string) => (s === 'active' ? 'Active' : s === 'inactive' ? 'Disabled' : 'Not enabled')
+const statusLabel = (s: string) => (s === 'active' ? 'On' : s === 'inactive' ? 'Switched off' : 'Not switched on')
 const statusClass = (s: string) =>
   s === 'active'
     ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
@@ -1743,6 +1771,7 @@ const statusClass = (s: string) =>
       ? 'bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-300'
       : 'bg-gray-100 text-gray-600 dark:bg-navy-700 dark:text-navy-300'
 
+const deliveryStatusLabel = (s: string) => ({ delivered: 'Delivered', failed: 'Failed', retrying: 'Retrying', pending: 'Waiting' })[s] ?? s
 const deliveryStatusClass = (s: string) =>
   s === 'delivered'
     ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
@@ -1750,5 +1779,41 @@ const deliveryStatusClass = (s: string) =>
       ? 'bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-300'
       : 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300'
 
-onMounted(loadOverview)
+const ticketStatusLabel = (s: string) => ({ pending: 'Waiting', won: 'Won', lost: 'Lost', cancelled: 'Cancelled' })[s] ?? s
+const ticketStatusClass = (s: string) =>
+  s === 'won'
+    ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
+    : s === 'cancelled'
+      ? 'bg-gray-100 text-gray-500 dark:bg-navy-700 dark:text-navy-300'
+      : s === 'lost'
+        ? 'bg-red-50 text-red-600 dark:bg-red-500/10 dark:text-red-300'
+        : 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300'
+
+const actorLabel = (t: string) => ({ admin: 'MaxiLotto staff', agent: 'Your agency', system: 'Automatic' })[t.toLowerCase()] ?? t
+
+onMounted(async () => {
+  await loadOverview()
+  if (activeTab.value !== 'overview') await loadTab(activeTab.value)
+})
 </script>
+
+<style scoped>
+.card-box {
+  @apply rounded-2xl border border-gray-100 bg-white p-5 shadow-sm dark:border-navy-700 dark:bg-navy-800;
+}
+.field {
+  @apply rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm font-normal normal-case tracking-normal text-navy-700 focus:border-brand-500 focus:outline-none dark:border-navy-600 dark:bg-navy-900 dark:text-white;
+}
+.filter-label {
+  @apply flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wide text-navy-400;
+}
+.btn-main {
+  @apply rounded-xl bg-brand-500 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-50;
+}
+.btn-line {
+  @apply rounded-xl border border-gray-200 px-4 py-2 text-sm font-semibold text-navy-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-navy-600 dark:text-white dark:hover:bg-navy-700;
+}
+.modal-back {
+  @apply fixed inset-0 z-50 flex items-center justify-center bg-navy-900/60 p-4 backdrop-blur-sm;
+}
+</style>
