@@ -30,6 +30,12 @@ const router = createRouter({
       meta: { title: 'Reset password' }
     },
     {
+      path: '/embed/sureballs',
+      name: 'SureballsEmbed',
+      component: () => import('../views/SureballsEmbedView.vue'),
+      meta: { title: 'Sure Balls Live Draw', embed: true }
+    },
+    {
       path: '/dashboard',
       // route level code-splitting
       // this generates a separate chunk (About.[hash].js) for this route

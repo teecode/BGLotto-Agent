@@ -228,6 +228,157 @@
         </div>
       </section>
 
+      <!-- Live Draw Iframe -->
+      <section id="api-doc-embed" class="doc-card">
+        <h2 class="doc-h2">Live Sure Balls Draw Window (<code class="font-mono">&lt;iframe&gt;</code>)</h2>
+        <p class="doc-p">
+          Drop MaxiLotto's official synchronized Sure Balls 6/48 studio draw directly onto your website or betslip sidebar. It signs no secrets in the
+          browser, stays synced to the draw clock automatically, supports your brand label, highlights a player's chosen numbers in real time, and
+          talks to your page through <code class="font-mono">postMessage</code>.
+        </p>
+
+        <!-- Configurator -->
+        <div class="mt-4 rounded-xl border border-gray-100 bg-gray-50/70 p-4 dark:border-navy-700 dark:bg-navy-900/50">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <p class="text-sm font-bold text-navy-700 dark:text-white">Configure &amp; preview your embed</p>
+            <button
+              type="button"
+              class="rounded-lg bg-brand-500 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-600"
+              @click="toggleEmbedPreview"
+            >
+              {{ embedPreviewOpen ? 'Hide live preview' : 'Open live preview' }}
+            </button>
+          </div>
+
+          <div class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <label class="block text-xs">
+              <span class="doc-label block">Layout</span>
+              <select v-model="embedCfg.layout" class="doc-input w-full">
+                <option value="full">full (header + stage + recent)</option>
+                <option value="compact">compact (sidebar / betslip)</option>
+                <option value="tv">tv (fullscreen stage only)</option>
+              </select>
+            </label>
+
+            <label class="block text-xs">
+              <span class="doc-label block">Theme</span>
+              <select v-model="embedCfg.theme" class="doc-input w-full">
+                <option value="dark">dark (studio default)</option>
+                <option value="light">light (chrome wrapper)</option>
+              </select>
+            </label>
+
+            <label class="block text-xs">
+              <span class="doc-label block">Picked / Highlighted balls</span>
+              <input v-model="embedCfg.picked" type="text" placeholder="5,12,24,33" class="doc-input w-full" />
+            </label>
+
+            <label class="block text-xs">
+              <span class="doc-label block">Brand label (optional)</span>
+              <input v-model="embedCfg.brand" type="text" maxlength="32" :placeholder="view.shopName || 'PartnerBet'" class="doc-input w-full" />
+            </label>
+          </div>
+
+          <div class="mt-3 flex flex-wrap items-center gap-4 text-xs text-navy-600 dark:text-navy-200">
+            <label class="inline-flex items-center gap-1.5">
+              <input v-model="embedCfg.controls" type="checkbox" class="rounded border-gray-300" />
+              <span>Show controls toolbar (sound, replay, rules)</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5">
+              <input v-model="embedCfg.history" type="checkbox" class="rounded border-gray-300" />
+              <span>Show recent results strip</span>
+            </label>
+          </div>
+
+          <div class="mt-3">
+            <p class="doc-label">Embed HTML</p>
+            <CodeBlock :code="embedHtml" @copy="copy" />
+          </div>
+
+          <!-- Interactive Live Iframe Preview & postMessage Tester -->
+          <div v-if="embedPreviewOpen" class="mt-4 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <p class="text-xs font-semibold text-navy-600 dark:text-navy-200">
+                Live preview · <code class="font-mono">{{ embedUrl }}</code>
+              </p>
+              <div class="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  class="rounded-md bg-gray-200 px-2.5 py-1 text-[11px] font-semibold text-navy-700 hover:bg-gray-300 dark:bg-navy-700 dark:text-white"
+                  @click="sendSampleHighlightToPreview"
+                >
+                  Send random 6 picks (postMessage)
+                </button>
+                <button
+                  type="button"
+                  class="rounded-md bg-gray-200 px-2.5 py-1 text-[11px] font-semibold text-navy-700 hover:bg-gray-300 dark:bg-navy-700 dark:text-white"
+                  @click="sendToPreview({ type: 'maxilotto:sureballs:replay' })"
+                >
+                  Replay draw
+                </button>
+                <button
+                  type="button"
+                  class="rounded-md bg-gray-200 px-2.5 py-1 text-[11px] font-semibold text-navy-700 hover:bg-gray-300 dark:bg-navy-700 dark:text-white"
+                  @click="sendToPreview({ type: 'maxilotto:sureballs:live' })"
+                >
+                  Back to live
+                </button>
+              </div>
+            </div>
+
+            <iframe
+              ref="embedIframeRef"
+              :src="embedUrl"
+              title="Sure Balls Live Draw Preview"
+              class="w-full rounded-xl border border-gray-200 dark:border-navy-700"
+              :style="{ height: `${embedPreviewHeight}px` }"
+              allow="autoplay"
+            />
+
+            <div v-if="embedEventLog.length" class="rounded-lg bg-navy-900 p-2.5 font-mono text-[11px] text-emerald-300">
+              <p class="mb-1 font-sans text-[10px] font-bold uppercase tracking-wide text-gray-400">Events emitted by iframe (latest first)</p>
+              <div v-for="(line, i) in embedEventLog" :key="i" class="truncate">{{ line }}</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Query Parameters -->
+        <h3 class="doc-h3">URL parameters</h3>
+        <div class="mt-2 overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead>
+              <tr class="border-b border-gray-100 uppercase text-navy-400 dark:border-navy-700">
+                <th class="py-1.5 pr-3">Parameter</th>
+                <th class="py-1.5 pr-3">Default</th>
+                <th class="py-1.5">What it does</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-100 dark:divide-navy-700">
+              <tr v-for="qp in embedParams" :key="qp.name">
+                <td class="py-1.5 pr-3 font-mono font-semibold text-navy-700 dark:text-white">{{ qp.name }}</td>
+                <td class="py-1.5 pr-3 font-mono text-navy-400">{{ qp.def }}</td>
+                <td class="py-1.5 text-navy-500 dark:text-navy-300">{{ qp.about }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Two-way postMessage API -->
+        <h3 class="doc-h3">Highlighting picks &amp; listening to draw events (<code class="font-mono">postMessage</code>)</h3>
+        <p class="doc-p">
+          When a player picks numbers on your site, highlight them inside the running draw without reloading the iframe. Listen for
+          <code class="font-mono">maxilotto:sureballs:*</code> messages from the iframe to auto-resize height, lock betting when a round closes, or
+          flash live hit indicators as each ball drops.
+        </p>
+        <CodeBlock :code="embedPostMessageSnippet" class="mt-2" @copy="copy" />
+
+        <p class="mt-3 text-xs text-navy-400">
+          No API token or secret is required inside the iframe: it consumes only public draw telemetry. If your site restricts third-party frames
+          via <code class="font-mono">Content-Security-Policy</code>, whitelist <code class="font-mono">{{ embedOrigin }}</code> in your page's
+          <code class="font-mono">frame-src</code> directive.
+        </p>
+      </section>
+
       <!-- Errors -->
       <section id="api-doc-errors" class="doc-card">
         <h2 class="doc-h2">Errors</h2>
@@ -268,7 +419,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineComponent, h, reactive, ref } from 'vue'
+import { computed, defineComponent, h, onUnmounted, reactive, ref } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import { partnerApiBase, type ShopApiAccessView } from '@/services/apiAccess'
 import { API_EVENTS, sampleBody } from '@/services/apiEvents'
@@ -313,6 +464,7 @@ const details = computed(() => [
   { label: 'Webhook address', value: props.view.webhookUrl || 'Not set' },
   { label: '5/90 commission', value: `${props.view.commissions.lotto590Percent}%` },
   { label: 'Accumulator commission', value: `${props.view.commissions.accumulatorPercent}%` },
+  ...(props.view.commissions.sureBallsPercent != null ? [{ label: 'Sure Balls commission', value: `${props.view.commissions.sureBallsPercent}%` }] : []),
   { label: 'Cancelling', value: perms.value?.cancel ? `Within ${perms.value.cancelWindowMinutes} minutes, while the draw is open` : 'Not allowed' },
   { label: 'Winnings', value: perms.value?.autoSettleWinningsToWallet ? 'Paid into your wallet automatically' : 'Cash out each winning ticket' },
   { label: 'Withdrawals through the API', value: perms.value?.requestPayouts ? 'Allowed' : 'Not allowed' },
@@ -362,12 +514,22 @@ const customer = {
   updatedAt: '2026-12-21T13:58:02+01:00',
 }
 const totals = { tickets: 14, staked: 21000, won: 24000, commission: 3150, net: -3000, lastPlayedAt: '2026-12-21T14:02:11+01:00' }
+// Commission in the samples is worked out from this agency's own rates, rounded down to the kobo as the API pays it
+const kobo = (n: number) => Math.floor(Math.round(n * 1000) / 10) / 100
+const commissionOn = (stake: number, percent: number | null | undefined) => kobo((stake * (percent ?? 10)) / 100)
+const singleCommission = commissionOn(1000, props.view.commissions.lotto590Percent)
+const accumulatorCommission = commissionOn(1000, props.view.commissions.accumulatorPercent)
+const sureBallsCommission = commissionOn(1500, props.view.commissions.sureBallsPercent)
 const ticket = {
   ticketId: 918273,
   reference: 'order-10045',
   dailyGameId: 5120,
   game: 'Lucky Tuesday',
+  gameType: 'lotto',
   drawDate: '2026-12-21',
+  roundCode: null,
+  jackpotCode: null,
+  jackpotWonAmount: null,
   type: 'single',
   status: 'pending',
   stake: 1000,
@@ -377,14 +539,69 @@ const ticket = {
   placedAt: '2026-12-21T14:02:11+01:00',
   settledAt: null,
   customer: customerRef,
-  commission: 150,
+  commission: singleCommission,
   commissionReversed: 0,
   bets: [{ betTypeId: 2, betType: 'PERM 2', numbers: [12, 34, 71], againstNumbers: null, drawSet: 'winning', lines: 3, stakePerLine: 333.33, stake: 1000, possibleWin: 240000, wonAmount: 0, status: 'pending' }],
   result: null,
-  balanceAfter: 144150,
+  balanceAfter: 145000 - 1000 + singleCommission,
   refund: null,
 }
 const page = <T,>(data: T[]) => ({ data, page: 1, pageSize: 25, total: data.length, hasMore: false })
+const accumulatorTicket = {
+  ...ticket,
+  ticketId: 918280,
+  reference: 'order-10051',
+  type: 'accumulator',
+  possibleWin: 8550,
+  bets: [
+    { betTypeId: 101, betType: 'FB_HI', numbers: [], againstNumbers: null, drawSet: 'winning', lines: 1, stakePerLine: 1000, stake: 1000, possibleWin: 1900, wonAmount: 0, status: 'pending' },
+    { betTypeId: 103, betType: 'SUM_HI', numbers: [], againstNumbers: null, drawSet: 'winning', lines: 1, stakePerLine: 1000, stake: 1000, possibleWin: 1800, wonAmount: 0, status: 'pending' },
+    { betTypeId: 107, betType: 'COL_RED', numbers: [], againstNumbers: null, drawSet: 'machine', lines: 1, stakePerLine: 1000, stake: 1000, possibleWin: 2500, wonAmount: 0, status: 'pending' },
+  ],
+  commission: accumulatorCommission,
+  balanceAfter: 145000 - 1000 + accumulatorCommission,
+}
+const booking = {
+  bookingCode: '10482214',
+  bookedAt: '2026-12-21T13:40:05+01:00',
+  bookedDailyGameId: 5120,
+  dailyGameId: 5120,
+  game: 'Lucky Tuesday',
+  gameType: 'lotto',
+  drawDate: '2026-12-21',
+  roundCode: null,
+  closesAt: '2026-12-21T19:45:00+01:00',
+  canPlace: true,
+  type: 'single',
+  stake: 300,
+  possibleWin: 72000,
+  bets: [{ betTypeId: 2, betType: 'PERM 2', numbers: [12, 34, 71], againstNumbers: null, drawSet: 'winning', lines: 3, stakePerLine: 100, stake: 300 }],
+}
+const bookedTicketCommission = commissionOn(300, props.view.commissions.lotto590Percent)
+const sureBallsMain = { id: 301, name: '6', code: 'SB', description: 'Sure Balls 6/48', gameType: 'sureballs', ticketType: 'single', group: null, groupMaxPicks: null, minNumbers: 6, maxNumbers: 10, needsAgainstNumbers: false, winFactor: 10000, minStake: 50, maxStake: 500, stakeLimitPer: 'line' }
+const sureBallsSide = { id: 311, name: 'F5U', code: 'SB_F5_UNDER', description: 'First 5 sum under 122.5', gameType: 'sureballs', ticketType: 'single', group: null, groupMaxPicks: null, minNumbers: 0, maxNumbers: 0, needsAgainstNumbers: false, winFactor: 1.86, minStake: 50, maxStake: 500, stakeLimitPer: 'line' }
+const sureBallsRound = { id: 88412, gameId: 99, name: 'SURE BALLS', gameType: 'sureballs', drawDate: '2026-12-21', roundCode: 'SUREBALLS-21-12-2026-037', opensAt: '2026-12-21T14:00:00+01:00', closesAt: '2026-12-21T14:10:00+01:00', machineNumbersAllowed: false, accumulatorAllowed: false }
+const sureBallsTicket = {
+  ...ticket,
+  ticketId: 918290,
+  reference: 'order-10052',
+  dailyGameId: sureBallsRound.id,
+  game: 'SURE BALLS',
+  gameType: 'sureballs',
+  roundCode: sureBallsRound.roundCode,
+  jackpotCode: '4821',
+  jackpotWonAmount: 0,
+  stake: 1500,
+  possibleWin: 2000000,
+  bets: [
+    { betTypeId: 301, betType: '6', numbers: [3, 9, 14, 22, 27, 31, 40, 48], againstNumbers: null, drawSet: 'winning', lines: 28, stakePerLine: 50, stake: 1400, possibleWin: 2000000, wonAmount: 0, status: 'pending' },
+    { betTypeId: 311, betType: 'F5U', numbers: [], againstNumbers: null, drawSet: 'winning', lines: 1, stakePerLine: 100, stake: 100, possibleWin: 186, wonAmount: 0, status: 'pending' },
+  ],
+  commission: sureBallsCommission,
+  balanceAfter: 145000 - 1500 + sureBallsCommission,
+}
+// 27, 31, 40 and 48 are not drawn, so no line of the main bet completes; the first five add up to 83, under 122.5
+const sureBallsResult = { winning: [17, 4, 33, 20, 9, 21, 18, 2, 29, 12, 45, 6, 38, 14, 30, 1, 25, 43, 11, 36, 19, 7, 46, 23, 34, 3, 28, 41, 15, 10, 39, 26, 5, 47, 22], machine: null, extra: [31, 8, 44, 16, 13], jackpotCode: '7310' }
 const payout = { payoutId: 33012, reference: 'wd-2026-12-21-1', amount: 250000, status: 'Payout requested', statusCode: 'PR', paid: false, requestedAt: '2026-12-21T10:15:00+01:00', bankName: 'Wema Bank', accountNumber: '0123456789' }
 const eventView = { id: 'evt_5f2c9a1b7d3e4f60a1b2c3d4', type: 'ticket.won', createdAt: '2026-12-21T21:40:00+01:00', status: 'delivered', attempts: 1, lastAttemptAt: '2026-12-21T21:40:01+01:00', lastStatusCode: 200, lastError: null, deliveredAt: '2026-12-21T21:40:01+01:00', nextAttemptAt: null, customerId: 7781, ticketId: 918273, resendCount: 0, lastResentAt: null, lastResentBy: null }
 
@@ -504,26 +721,86 @@ const groups = computed<Array<{ id: string; title: string; about: string; endpoi
   },
   {
     id: 'games',
-    title: 'Draws and bet types',
-    about: 'Read these before building a ticket. Both lists change rarely within a day; caching them for a few minutes is fine.',
+    title: 'Draws, bet types and game rules',
+    about: 'Read these before building a ticket. Bet types and betting rules change rarely; cache them for a few minutes. A new Sure Balls round opens every few minutes, so read GET /daily-games (or GET /sureballs) for the round open now.',
     endpoints: [
       {
         id: 'daily-games',
         method: 'GET',
         path: '/daily-games',
         title: 'Draws open for tickets',
-        about: 'Use id as dailyGameId. A draw takes tickets until closesAt; machineNumbersAllowed says whether drawSet machine or double may be used.',
+        about: 'Use id as dailyGameId. gameType lotto is a 5/90 draw; it takes tickets until closesAt, machineNumbersAllowed says whether drawSet machine or double may be used, and accumulatorAllowed whether accumulators are taken now. gameType sureballs is the Sure Balls round open now (single tickets only); the next round has a new id.',
         status: '200 OK',
-        response: [{ id: 5120, gameId: 12, name: 'Lucky Tuesday', drawDate: '2026-12-21', closesAt: '2026-12-21T19:45:00+01:00', machineNumbersAllowed: true }],
+        response: [sureBallsRound, { id: 5120, gameId: 12, name: 'Lucky Tuesday', gameType: 'lotto', drawDate: '2026-12-21', roundCode: null, opensAt: '2026-12-21T08:00:00+01:00', closesAt: '2026-12-21T19:45:00+01:00', machineNumbersAllowed: true, accumulatorAllowed: true }],
       },
       {
         id: 'bet-types',
         method: 'GET',
         path: '/bet-types',
         title: 'Bet types',
-        about: 'ticketType tells you whether a bet type is for single tickets or accumulator selections. minNumbers–maxNumbers is how many numbers it takes; needsAgainstNumbers means it also needs againstNumbers.',
+        about: 'gameType says which draws a bet type is for (lotto or sureballs); ticketType whether it is for single tickets or accumulator selections. minNumbers–maxNumbers is how many numbers it takes; needsAgainstNumbers means it also needs againstNumbers. minStake–maxStake applies per stakeLimitPer: bet (the bet\'s whole stake) or line (Sure Balls: each line). An accumulator selection\'s group and groupMaxPicks say how many from its group one ticket may have. Leave the filters out for every bet type.',
+        query: 'gameType=lotto&ticketType=accumulator',
+        params: [
+          { name: 'gameType', in: 'query', about: 'lotto (5/90 draws) or sureballs. Any other value is invalid_request.' },
+          { name: 'ticketType', in: 'query', about: 'single or accumulator. Any other value is invalid_request.' },
+        ],
         status: '200 OK',
-        response: [{ id: 2, name: 'PERM 2', code: 'P2', description: 'Two of your numbers among the five drawn', ticketType: 'single', group: null, groupMaxPicks: null, minNumbers: 2, maxNumbers: 10, needsAgainstNumbers: false, winFactor: 240, minStake: 10, maxStake: 100000 }],
+        response: [
+          { id: 2, name: 'PERM 2', code: 'P2', description: 'Two of your numbers among the five drawn', gameType: 'lotto', ticketType: 'single', group: null, groupMaxPicks: null, minNumbers: 2, maxNumbers: 10, needsAgainstNumbers: false, winFactor: 240, minStake: 10, maxStake: 100000, stakeLimitPer: 'bet' },
+          { id: 101, name: 'FB_HI', code: 'FB_HI', description: 'First ball high', gameType: 'lotto', ticketType: 'accumulator', group: 'FIRST_BALL', groupMaxPicks: 1, minNumbers: 0, maxNumbers: 0, needsAgainstNumbers: false, winFactor: 1.9, minStake: 10, maxStake: 100000, stakeLimitPer: 'bet' },
+          sureBallsMain,
+          sureBallsSide,
+        ],
+      },
+      {
+        id: 'betting-rules',
+        method: 'GET',
+        path: '/betting-rules',
+        title: 'Betting rules',
+        about: 'Every rule a ticket is checked against, in one call: the same rules the agency counters apply, and the limits MaxiLotto set for your agency. Check a ticket against them before you send it, so your customer sees the reason straight away.',
+        notes: [
+          'playEnabled is false while MaxiLotto has stopped all play; tickets are then refused with play_disabled.',
+          'ticket: a ticket\'s total (stakePerLine × lines over its bets) must be from minTotal to maxTotal, and each bet within its bet type\'s minStake–maxStake (GET /bet-types); otherwise invalid_stake or invalid_ticket. On an accumulator every selection counts the stake toward the total, as at the counters: ₦20,000 on 3 selections counts ₦60,000 and is refused, although the ticket costs ₦20,000.',
+          'agency: canPlay, and the most one ticket and one day of API tickets may cost (null: no limit). leftToday is what you can still stake through the API today.',
+          'lotto.drawSets: machine and double only on a draw whose machineNumbersAllowed is true; double puts half the stake on each set of numbers and is not offered on accumulators.',
+          'accumulator.groups: at most maxPicks selections from one group (0: none of them). A pick on the machine numbers counts toward its group like one on the winning numbers. Bet types in no group have no limit, and a selection can be on a ticket once per draw set.',
+          'sureBalls: the booking limits (GET /sureballs also has the rounds, paytable and jackpot); null if Sure Balls is not offered.',
+        ],
+        status: '200 OK',
+        response: {
+          playEnabled: true,
+          currency: 'NGN',
+          ticket: { minTotal: 5, maxTotal: 50000, accumulatorStakeCountsPerSelection: true },
+          agency: {
+            canPlay: perms.value?.play ?? true,
+            maxStakePerTicket: perms.value?.maxStakePerTicket ?? null,
+            dailyStakeLimit: perms.value?.dailyStakeLimit ?? null,
+            stakedToday: 21000,
+            leftToday: perms.value?.dailyStakeLimit != null ? Math.max(0, perms.value.dailyStakeLimit - 21000) : null,
+          },
+          lotto: {
+            numbersFrom: 1,
+            numbersTo: 90,
+            repeatNumbersAllowed: false,
+            drawSets: [
+              { drawSet: 'winning', needsMachineNumbers: false, onAccumulators: true, splitsStake: false },
+              { drawSet: 'machine', needsMachineNumbers: true, onAccumulators: true, splitsStake: false },
+              { drawSet: 'double', needsMachineNumbers: true, onAccumulators: false, splitsStake: true },
+            ],
+          },
+          accumulator: { enabled: true, minSelections: 2, repeatSelectionsAllowed: false, doubleChanceAllowed: false, machineSelectionsNeedMachineDraw: true, groups: [{ group: 'FIRST_BALL', maxPicks: 1, betTypeIds: [101, 102] }, { group: 'SUM', maxPicks: 1, betTypeIds: [103, 104] }, { group: 'PRIME', maxPicks: 0, betTypeIds: [106] }] },
+          sureBalls: { enabled: true, numbersFrom: 1, numbersTo: 48, singlesOnly: true, minStakePerLine: 50, maxStakePerLine: 500, minTicketStake: 50, maxTicketStake: 50000, maxPayout: 2000000 },
+        },
+      },
+      {
+        id: 'sureballs',
+        method: 'GET',
+        path: '/sureballs',
+        title: 'Sure Balls rules and rounds',
+        about: '48 balls, 35 drawn in order, sometimes 5 extra balls; a round every few minutes through the day. currentRound is the round taking tickets now (null between rounds); nextRound the one after. The paytable is what a main-game line pays, by the draw position (6 to 35) at which the last of its six numbers comes out; markets are the Sure Balls entries of GET /bet-types.',
+        status: '200 OK',
+        response: { enabled: true, roundMinutes: 10, dayStartsAt: '05:00', dayEndsAt: '24:00', totalBalls: 48, drawnBalls: 35, minStakePerLine: 50, maxStakePerLine: 500, minTicketStake: 50, maxTicketStake: 50000, maxPayout: 2000000, paytable: [{ position: 6, multiplier: 10000 }, { position: 7, multiplier: 7500 }, { position: 35, multiplier: 1 }], markets: [sureBallsMain, sureBallsSide], jackpot: { pool: 125000, minTicketStake: 200, codeDigits: 4 }, currentRound: { dailyGameId: sureBallsRound.id, roundCode: sureBallsRound.roundCode, opensAt: sureBallsRound.opensAt, closesAt: sureBallsRound.closesAt, resultAt: '2026-12-21T14:10:40+01:00' }, nextRound: { dailyGameId: 88413, roundCode: 'SUREBALLS-21-12-2026-038', opensAt: '2026-12-21T14:10:00+01:00', closesAt: '2026-12-21T14:20:00+01:00', resultAt: '2026-12-21T14:20:40+01:00' } },
+        errors: ['not_available (503)'],
       },
     ],
   },
@@ -543,17 +820,51 @@ const groups = computed<Array<{ id: string; title: string; about: string; endpoi
           { name: 'reference', in: 'body', required: true, about: 'Your order id, up to 64 characters, unique per ticket.' },
           { name: 'customerId', in: 'body', required: true, about: 'The MaxiLotto id from POST /customers.' },
           { name: 'dailyGameId', in: 'body', required: true, about: 'An id from GET /daily-games.' },
-          { name: 'type', in: 'body', about: 'single (default) or accumulator.' },
-          { name: 'bets[].betTypeId', in: 'body', required: true, about: 'From GET /bet-types.' },
-          { name: 'bets[].numbers', in: 'body', about: 'Single tickets: 1–90, each number once.' },
+          { name: 'type', in: 'body', about: 'single (default) or accumulator. Sure Balls tickets are always single.' },
+          { name: 'bets[].betTypeId', in: 'body', required: true, about: 'From GET /bet-types, with the same gameType as the draw.' },
+          { name: 'bets[].numbers', in: 'body', about: 'Each number once. 5/90: 1–90. Sure Balls: 1–48 (main game 6 to 10 numbers, exact first/last ball 1, other markets none). Accumulator selections take none.' },
           { name: 'bets[].againstNumbers', in: 'body', about: 'Only for bet types with needsAgainstNumbers; no number in both lists.' },
-          { name: 'bets[].stakePerLine', in: 'body', about: 'Single tickets: naira per line. The stake is lines × stakePerLine.' },
-          { name: 'bets[].drawSet', in: 'body', about: 'winning (default), machine or double (half on each).' },
-          { name: 'stake', in: 'body', about: 'Accumulators only: one stake for the whole ticket; bets are the selections (at least 2, no numbers).' },
+          { name: 'bets[].stakePerLine', in: 'body', about: 'Single tickets: naira per line. The stake is lines × stakePerLine (Sure Balls main game: one line per set of six numbers, so 8 numbers are 28 lines). The whole ticket must come to ₦5–₦50,000 (GET /betting-rules).' },
+          { name: 'bets[].drawSet', in: 'body', about: 'winning (default), machine or double (half on each). Sure Balls has only winning; accumulators cannot use double.' },
+          { name: 'stake', in: 'body', about: 'Accumulators only: one stake for the whole ticket, charged once; bets are the selections (at least 2, no numbers).' },
         ],
         status: '201 Created',
         response: ticket,
-        errors: ['customer_required', 'invalid_customer', 'customer_blocked (403)', 'game_closed', 'invalid_game', 'invalid_ticket', 'invalid_stake', 'invalid_numbers', 'invalid_bet_type', 'invalid_draw_set', 'stake_limit_exceeded', 'daily_limit_exceeded', 'insufficient_balance (402)', 'reference_reused (409)', 'request_in_progress (409)', 'permission_denied (403)', 'ticket_failed (500)'],
+        errors: ['customer_required', 'invalid_customer', 'customer_blocked (403)', 'game_closed', 'invalid_ticket', 'invalid_stake', 'invalid_numbers', 'invalid_bet_type', 'invalid_draw_set', 'duplicate_selection', 'selection_limit_exceeded', 'stake_limit_exceeded', 'daily_limit_exceeded', 'insufficient_balance (402)', 'play_disabled (403)', 'accumulator_disabled (403)', 'reference_reused (409)', 'request_in_progress (409)', 'permission_denied (403)', 'ticket_failed (500)'],
+      },
+      {
+        id: 'ticket-place-accumulator',
+        method: 'POST',
+        path: '/tickets',
+        title: 'Place an accumulator',
+        about: 'One stake for the whole ticket, charged once, on at least 2 selections; it wins when every selection wins, paying stake × the win factors multiplied together. The ids here are examples: take yours from GET /bet-types?ticketType=accumulator and check them against GET /betting-rules.',
+        body: { reference: 'order-10051', customerId: 7781, dailyGameId: 5120, type: 'accumulator', stake: 1000, bets: [{ betTypeId: 101, drawSet: 'winning' }, { betTypeId: 103, drawSet: 'winning' }, { betTypeId: 107, drawSet: 'machine' }] },
+        notes: [
+          'The same selection twice on one draw set is refused with duplicate_selection; the same selection on winning and on machine is two selections.',
+          'Too many picks from one group (accumulator.groups in GET /betting-rules) is refused with selection_limit_exceeded, naming the group.',
+          'Each selection counts the stake toward the ₦50,000 ticket total, as at the counters, so the largest stake is ₦50,000 ÷ the number of selections (₦16,666.66 on 3); more is refused with invalid_stake.',
+          'drawSet machine needs a draw with machineNumbersAllowed; double is not offered on accumulators.',
+          'While MaxiLotto has accumulators switched off, they are refused with accumulator_disabled and GET /daily-games shows accumulatorAllowed: false.',
+        ],
+        status: '201 Created',
+        response: accumulatorTicket,
+        errors: ['duplicate_selection', 'selection_limit_exceeded', 'invalid_numbers', 'invalid_bet_type', 'invalid_draw_set', 'invalid_stake', 'accumulator_disabled (403)'],
+      },
+      {
+        id: 'ticket-place-sureballs',
+        method: 'POST',
+        path: '/tickets',
+        title: 'Place a Sure Balls ticket',
+        about: 'On the round open now (GET /daily-games, gameType sureballs). Single tickets only, one draw. A ticket of at least the jackpot minimum gets a jackpotCode. The ids here are examples: take yours from GET /bet-types (gameType sureballs).',
+        body: { reference: 'order-10052', customerId: 7781, dailyGameId: sureBallsRound.id, bets: [{ betTypeId: 301, numbers: [3, 9, 14, 22, 27, 31, 40, 48], stakePerLine: 50 }, { betTypeId: 311, stakePerLine: 100 }] },
+        notes: [
+          'stakePerLine must be within the per-line limits (minStake–maxStake of the bet type), and the whole ticket within minTicketStake–maxTicketStake of GET /sureballs.',
+          'A round stops taking tickets at closesAt; one that has not opened yet, or Sure Balls switched off, answers game_closed.',
+          'The result shows on GET /tickets/{id}, and ticket.won / ticket.lost are sent, only once the draw has played on screen, never before.',
+        ],
+        status: '201 Created',
+        response: sureBallsTicket,
+        errors: ['game_closed', 'invalid_ticket', 'invalid_bet_type', 'invalid_numbers', 'invalid_draw_set', 'invalid_stake'],
       },
       {
         id: 'ticket-list',
@@ -575,9 +886,19 @@ const groups = computed<Array<{ id: string; title: string; about: string; endpoi
         method: 'GET',
         path: '/tickets/{id}',
         title: 'One ticket',
-        about: 'Bets, result and status. Use it when a webhook was missed.',
+        about: 'Bets, result and status. Use it when a webhook was missed. For Sure Balls, result is null until the draw has played on screen; then winning is the 35 balls in the order drawn, with extra (the 5 extra balls, or null) and the jackpotCode drawn.',
         status: '200 OK',
-        response: { ...ticket, status: 'won', wonAmount: 24000, paid: true, settledAt: '2026-12-21T21:40:00+01:00', result: { winning: [12, 34, 71, 5, 88], machine: [3, 19, 44, 60, 81] } },
+        response: { ...ticket, status: 'won', wonAmount: 24000, paid: true, settledAt: '2026-12-21T21:40:00+01:00', result: { winning: [12, 34, 71, 5, 88], machine: [3, 19, 44, 60, 81], extra: null, jackpotCode: null } },
+        errors: ['ticket_not_found (404)'],
+      },
+      {
+        id: 'ticket-get-sureballs',
+        method: 'GET',
+        path: '/tickets/{id}',
+        title: 'One Sure Balls ticket, after its draw',
+        about: 'winning is the 35 balls in the order drawn, extra the 5 extra balls (null when the round drew none) and jackpotCode the code drawn. Here no line of the main bet completed, the first five balls added up to 83 (under 122.5) so the side bet won, and the jackpot code did not match.',
+        status: '200 OK',
+        response: { ...sureBallsTicket, status: 'won', wonAmount: 186, paid: true, settledAt: '2026-12-21T14:11:20+01:00', bets: [{ ...sureBallsTicket.bets[0], status: 'lost' }, { ...sureBallsTicket.bets[1], wonAmount: 186, status: 'won' }], result: sureBallsResult },
         errors: ['ticket_not_found (404)'],
       },
       {
@@ -590,7 +911,7 @@ const groups = computed<Array<{ id: string; title: string; about: string; endpoi
           : 'MaxiLotto has not allowed your agency to cancel tickets through the API.',
         body: { reason: 'Customer changed their mind' },
         status: '200 OK',
-        response: { ...ticket, status: 'cancelled', commissionReversed: 150, refund: 1000, balanceAfter: 145000 },
+        response: { ...ticket, status: 'cancelled', commissionReversed: singleCommission, refund: 1000, balanceAfter: 145000 },
         errors: ['cancel_window_passed (409)', 'ticket_settled (409)', 'not_cancellable (409)', 'game_closed (409)', 'permission_denied (403)'],
       },
       {
@@ -604,6 +925,67 @@ const groups = computed<Array<{ id: string; title: string; about: string; endpoi
         status: '200 OK',
         response: { ...ticket, status: 'won', wonAmount: 24000, paid: true },
         errors: ['ticket_not_won (409)', 'not_cancellable (409)', 'ticket_not_found (404)'],
+      },
+    ],
+  },
+  {
+    id: 'bookings',
+    title: 'Book a bet',
+    about: 'A booking is a ticket saved under an 8-digit code and not paid for. Your customer can take the code to any MaxiLotto agency counter, or you place it through the API when they pay you. Codes your customers booked on the MaxiLotto website can be placed here too.',
+    endpoints: [
+      {
+        id: 'booking-create',
+        method: 'POST',
+        path: '/bookings',
+        title: 'Book a bet',
+        about: 'The same body as POST /tickets, without customerId, checked by the same rules. Nothing is charged and no commission is paid until the booking is placed. The same reference and the same bets again return the first booking (200).',
+        body: { reference: 'book-2041', dailyGameId: 5120, type: 'single', bets: [{ betTypeId: 2, numbers: [12, 34, 71], stakePerLine: 100, drawSet: 'winning' }] },
+        params: [
+          { name: 'reference', in: 'body', required: true, about: 'Your id for this booking, up to 64 characters. Bookings and tickets can use the same reference.' },
+          { name: 'dailyGameId, type, stake, bets', in: 'body', required: true, about: 'As on POST /tickets: singles, accumulators and Sure Balls can all be booked.' },
+          { name: 'customerId', in: 'body', about: 'Not used: a booking is nobody\'s until it is placed. Name the customer when you place it.' },
+        ],
+        notes: [
+          'Your own limits (most per ticket, most per day) and your wallet are checked when the booking is placed, not when it is made.',
+          'possibleWin is worked out when it is booked; placing it works it out again.',
+        ],
+        status: '201 Created',
+        response: booking,
+        errors: ['game_closed', 'invalid_ticket', 'invalid_stake', 'invalid_numbers', 'invalid_bet_type', 'invalid_draw_set', 'duplicate_selection', 'selection_limit_exceeded', 'invalid_reference', 'play_disabled (403)', 'accumulator_disabled (403)', 'permission_denied (403)', 'reference_reused (409)', 'booking_failed (500)'],
+      },
+      {
+        id: 'booking-get',
+        method: 'GET',
+        path: '/bookings/{code}',
+        title: 'Load a booking code',
+        about: 'Any booking code: made through the API, on the MaxiLotto website or at an agency. Shows the bets, the stake and whether it can be placed now (canPlace).',
+        params: [{ name: 'code', in: 'path', required: true, about: 'The 8-digit booking code.' }],
+        notes: [
+          'A 5/90 booking can only go on the draw it was booked on. Once that draw has closed, canPlace is false and dailyGameId is null: book it again on an open draw.',
+          'A Sure Balls round lasts a few minutes, so a Sure Balls booking goes on the round open now, as at the agency counters: dailyGameId and roundCode are that round, bookedDailyGameId the round it was booked on. While no round is open, canPlace is false.',
+        ],
+        status: '200 OK',
+        response: booking,
+        errors: ['invalid_booking_code', 'booking_not_found (404)'],
+      },
+      {
+        id: 'booking-place',
+        method: 'POST',
+        path: '/bookings/{code}/place',
+        title: 'Place a booking',
+        about: 'Places the booking as a ticket for one of your customers. It is exactly POST /tickets with the booking\'s bets: the stake comes out of your wallet, your commission goes in, and the answer is the ticket.',
+        body: { reference: 'order-10060', customerId: 7781 },
+        params: [
+          { name: 'code', in: 'path', required: true, about: 'The 8-digit booking code.' },
+          { name: 'reference', in: 'body', required: true, about: 'Your order id for the ticket, unique per ticket. Retrying with it returns the same ticket, even after the draw has closed.' },
+          { name: 'customerId', in: 'body', required: true, about: 'The MaxiLotto id from POST /customers.' },
+        ],
+        notes: [
+          'A booking code can be placed more than once, as at the agency counters: each time is a new ticket and a new charge under a new reference. If one ticket per code is what you want, keep track of that on your side.',
+        ],
+        status: '201 Created',
+        response: { ...ticket, ticketId: 918301, reference: 'order-10060', stake: 300, possibleWin: 72000, bets: [{ ...ticket.bets[0], stakePerLine: 100, stake: 300, possibleWin: 72000 }], commission: bookedTicketCommission, balanceAfter: 145000 - 300 + bookedTicketCommission },
+        errors: ['invalid_booking_code', 'booking_not_found (404)', 'game_closed', 'invalid_customer', 'customer_blocked (403)', 'stake_limit_exceeded', 'daily_limit_exceeded', 'insufficient_balance (402)', 'reference_reused (409)', 'permission_denied (403)'],
       },
     ],
   },
@@ -627,10 +1009,28 @@ const groups = computed<Array<{ id: string; title: string; about: string; endpoi
         method: 'GET',
         path: '/commissions',
         title: 'Commission earned',
-        about: 'Each commission and each reversal (cancelled tickets), with totals for the period.',
+        about: 'Each commission and each reversal (cancelled tickets), with totals for the period. gameType and type say which game a commission was paid on, and so at which of your rates; byGame splits the totals the same way. ratePercent is what that ticket was paid at, and a cancellation takes back exactly what was paid, even if your rates have changed since. rates are your rates now.',
         query: 'from=2026-12-01&to=2026-12-21&customerId=7781',
         status: '200 OK',
-        response: { ...page([{ id: 880113, date: '2026-12-21T14:02:11+01:00', ticketId: 918273, customer: customerRef, stake: 1000, ratePercent: props.view.commissions.lotto590Percent, amount: 150, isReversal: false }]), from: '2026-12-01', to: '2026-12-21', totalEarned: 3150, totalReversed: 150, netCommission: 3000 },
+        response: {
+          ...page([
+            { id: 880113, date: '2026-12-21T14:02:11+01:00', ticketId: 918273, customer: customerRef, gameType: 'lotto', type: 'single', stake: 1000, ratePercent: props.view.commissions.lotto590Percent, amount: singleCommission, isReversal: false },
+            { id: 880121, date: '2026-12-21T14:05:40+01:00', ticketId: 918280, customer: customerRef, gameType: 'lotto', type: 'accumulator', stake: 1000, ratePercent: props.view.commissions.accumulatorPercent, amount: accumulatorCommission, isReversal: false },
+            { id: 880125, date: '2026-12-21T14:06:02+01:00', ticketId: 918280, customer: customerRef, gameType: 'lotto', type: 'accumulator', stake: 1000, ratePercent: props.view.commissions.accumulatorPercent, amount: accumulatorCommission, isReversal: true },
+            { id: 880131, date: '2026-12-21T14:07:15+01:00', ticketId: 918290, customer: customerRef, gameType: 'sureballs', type: 'single', stake: 1500, ratePercent: props.view.commissions.sureBallsPercent ?? 10, amount: sureBallsCommission, isReversal: false },
+          ]),
+          from: '2026-12-01',
+          to: '2026-12-21',
+          totalEarned: kobo(singleCommission + accumulatorCommission + sureBallsCommission),
+          totalReversed: accumulatorCommission,
+          netCommission: kobo(singleCommission + sureBallsCommission),
+          rates: { lotto590Percent: props.view.commissions.lotto590Percent, accumulatorPercent: props.view.commissions.accumulatorPercent, sureBallsPercent: props.view.commissions.sureBallsPercent ?? 10 },
+          byGame: {
+            lotto590: { earned: singleCommission, reversed: 0, net: singleCommission },
+            accumulator: { earned: accumulatorCommission, reversed: accumulatorCommission, net: 0 },
+            sureBalls: { earned: sureBallsCommission, reversed: 0, net: sureBallsCommission },
+          },
+        },
       },
       {
         id: 'deposits',
@@ -748,7 +1148,7 @@ const quickStart = computed(() => {
   return [
     { title: 'Make an API key', text: 'On the Keys & Webhook tab. Copy the secret straight away: it is shown once. Add your server\'s IP to the whitelist if you want only it to be able to call.', endpoint: undefined },
     { title: 'Log in', text: 'Keep the accessToken; send it as Authorization: Bearer <token> on every other call.', endpoint: find('login') },
-    { title: 'Find an open draw and a bet type', text: 'GET /daily-games for dailyGameId, GET /bet-types for betTypeId.', endpoint: find('daily-games') },
+    { title: 'Find an open draw and a bet type', text: 'GET /daily-games for dailyGameId, GET /bet-types for betTypeId, and GET /betting-rules for the limits a ticket must keep.', endpoint: find('daily-games') },
     { title: 'Record your customer', text: 'Once per player. Keep the id it returns.', endpoint: find('customer-create') },
     { title: 'Place the ticket', text: 'With your own reference, so a retry never books it twice. The stake comes out of your agency wallet and your commission goes in.', endpoint: find('ticket-place') },
   ]
@@ -764,7 +1164,7 @@ const langs: Array<{ id: Lang; label: string }> = [
 ]
 const lang = ref<Lang>('curl')
 
-const pathWithIds = (path: string) => path.replace('/customers/{id}', '/customers/7781').replace('/tickets/{id}', '/tickets/918273').replace('/payouts/{id}', '/payouts/33012').replace('/events/{id}', '/events/evt_5f2c9a1b7d3e4f60a1b2c3d4')
+const pathWithIds = (path: string) => path.replace('/customers/{id}', '/customers/7781').replace('/tickets/{id}', '/tickets/918273').replace('/bookings/{code}', '/bookings/10482214').replace('/payouts/{id}', '/payouts/33012').replace('/events/{id}', '/events/evt_5f2c9a1b7d3e4f60a1b2c3d4')
 
 const example = (e: Endpoint) => {
   const url = `${base.value}${pathWithIds(e.path)}${e.query ? `?${e.query}` : ''}`
@@ -802,7 +1202,8 @@ const rules = computed(() => [
     title: 'Money',
     lines: [
       'Every ticket is paid from your agency wallet. When it runs out, your credit limit lets you keep playing down to minus the limit; past that, tickets fail with insufficient_balance.',
-      `Commission (${props.view.commissions.lotto590Percent}% on 5/90, ${props.view.commissions.accumulatorPercent}% on accumulators) is paid into your wallet when the ticket is placed and taken back if it is cancelled.`,
+      `Commission (${props.view.commissions.lotto590Percent}% on 5/90, ${props.view.commissions.accumulatorPercent}% on accumulators${props.view.commissions.sureBallsPercent != null ? `, ${props.view.commissions.sureBallsPercent}% on Sure Balls` : ''}) is paid into your wallet when the ticket is placed, rounded down to the kobo, and taken back if it is cancelled. These are the rates the agency counters are paid at.`,
+      'A ticket keeps the commission paid when it was placed. GET /commissions shows which game each was paid on and the totals per game.',
       'Amounts are naira with up to 2 decimals.',
     ],
   },
@@ -814,9 +1215,38 @@ const rules = computed(() => [
     ],
   },
   {
+    title: 'Ticket rules',
+    lines: [
+      'GET /betting-rules has every rule a ticket is checked against, the same ones the agency counters apply, and the limits MaxiLotto set for your agency. Read it with GET /bet-types.',
+      'A ticket\'s total (stakePerLine × lines over its bets) is ₦5 to ₦50,000, and each bet keeps its bet type\'s minStake–maxStake.',
+    ],
+  },
+  {
+    title: 'Accumulators',
+    lines: [
+      'One stake on at least 2 selections, charged once. Every selection must win; the win is the stake times the selections\' win factors multiplied together.',
+      'Each selection once per draw set, and no more picks from a group than GET /betting-rules allows; the same rules as at the counters.',
+      'Each selection counts the stake toward the ₦50,000 ticket total, as at the counters, so the largest stake is ₦50,000 ÷ the number of selections.',
+    ],
+  },
+  {
+    title: 'Sure Balls',
+    lines: [
+      'A round every few minutes: 35 of 48 balls drawn in order. Single tickets on the round open now (GET /daily-games); stakes are limited per line.',
+      'Results and the win or loss event come once the draw has played on screen. Winnings are paid like any other ticket\'s.',
+    ],
+  },
+  {
+    title: 'Booking a bet',
+    lines: [
+      'POST /bookings saves a ticket under an 8-digit code without charging anything. The customer pays at any MaxiLotto agency counter with the code, or you place it with POST /bookings/{code}/place.',
+      'Codes booked on the MaxiLotto website work here too. A code can be placed again; each time is a new ticket.',
+    ],
+  },
+  {
     title: 'Retries are safe',
     lines: [
-      'Tickets and withdrawals carry your own reference. The same reference with the same content returns the first result instead of booking again.',
+      'Tickets, bookings and withdrawals carry your own reference. The same reference with the same content returns the first result instead of booking again.',
       'The same reference with different content is refused (reference_reused). While the first request is still running you get request_in_progress: ask again a moment later.',
     ],
   },
@@ -841,8 +1271,8 @@ const rules = computed(() => [
 ])
 
 const errors = [
-  { http: 400, code: 'invalid_request', about: 'The body is not JSON (send Content-Type: application/json).' },
-  { http: 400, code: 'invalid_customer / invalid_ticket / invalid_stake / invalid_reference', about: 'A field is missing or wrong; message says which.' },
+  { http: 400, code: 'invalid_request', about: 'The body is not JSON (send Content-Type: application/json), or a query value is not one the call takes (for example gameType on GET /bet-types).' },
+  { http: 400, code: 'invalid_customer / invalid_ticket / invalid_stake / invalid_reference', about: 'A field is missing or wrong, or the ticket total is outside ₦5–₦50,000; message says which.' },
   { http: 401, code: 'invalid_credentials / invalid_token', about: 'Wrong key or secret, or the token ran out: log in again.' },
   { http: 402, code: 'insufficient_balance', about: 'Wallet plus credit limit cannot cover it. Fund your wallet.' },
   { http: 403, code: 'ip_not_allowed', about: 'The call came from an IP outside your whitelist.' },
@@ -851,18 +1281,23 @@ const errors = [
   { http: 403, code: 'customer_blocked', about: 'MaxiLotto blocked this customer.' },
   { http: 403, code: 'account_not_verified', about: 'Your agency account still needs verifying by MaxiLotto.' },
   { http: 400, code: 'customer_required', about: 'Send customerId; record the customer with POST /customers first.' },
-  { http: 400, code: 'game_closed / invalid_game', about: 'The draw no longer takes tickets, or is not offered through the API.' },
-  { http: 400, code: 'invalid_numbers / invalid_bet_type / invalid_draw_set', about: 'The bet does not fit its bet type; message says how.' },
+  { http: 400, code: 'game_closed', about: 'The draw or Sure Balls round does not take tickets now (closed, not open yet, or switched off).' },
+  { http: 400, code: 'invalid_numbers / invalid_bet_type / invalid_draw_set', about: 'The bet does not fit its bet type or its draw; message says how.' },
+  { http: 400, code: 'duplicate_selection / selection_limit_exceeded', about: 'The accumulator breaks a rule of GET /betting-rules: a selection twice, or too many from one group.' },
+  { http: 403, code: 'play_disabled / accumulator_disabled', about: 'MaxiLotto has switched all play, or accumulators, off for now. Try again later.' },
   { http: 400, code: 'stake_limit_exceeded / daily_limit_exceeded', about: 'Over the per-ticket or per-day limit MaxiLotto set for you.' },
   { http: 404, code: 'customer_not_found / ticket_not_found / payout_not_found', about: 'No such item in your agency.' },
+  { http: 400, code: 'invalid_booking_code', about: 'A booking code is the 8-digit number the bet was booked under.' },
+  { http: 404, code: 'booking_not_found', about: 'No bet was booked under that code.' },
   { http: 409, code: 'customer_exists', about: 'That email is already recorded; error.customerId is its id.' },
-  { http: 409, code: 'reference_reused', about: 'That reference was used for something different. Use a new reference.' },
+  { http: 409, code: 'reference_reused', about: 'That reference was used for a different ticket, booking or withdrawal. Use a new reference.' },
   { http: 409, code: 'request_in_progress', about: 'The first request with this reference is still running. Ask again shortly.' },
   { http: 409, code: 'cancel_window_passed / ticket_settled / not_cancellable', about: 'The ticket can no longer be cancelled (or cashed out).' },
   { http: 409, code: 'ticket_not_won', about: 'Only a winning ticket can be cashed out.' },
   { http: 400, code: 'payout_refused', about: 'The withdrawal cannot be made (for example, no settlement bank account); message says why.' },
   { http: 429, code: 'rate_limited', about: 'Too many requests; wait a moment.' },
-  { http: 500, code: 'ticket_failed / payout_failed', about: 'Nothing was charged. Retry with the same reference.' },
+  { http: 503, code: 'not_available', about: 'Sure Balls is not offered on this server.' },
+  { http: 500, code: 'ticket_failed / payout_failed / booking_failed', about: 'Nothing was charged. Retry with the same reference.' },
 ]
 
 const goLive = computed(() => [
@@ -883,6 +1318,7 @@ const contents = computed(() => [
   { id: 'api-doc-webhooks', label: 'Webhooks' },
   { id: 'api-doc-signature', label: 'Checking the signature', sub: true },
   { id: 'api-doc-events', label: 'Events' },
+  { id: 'api-doc-embed', label: 'Live Draw Iframe' },
   { id: 'api-doc-errors', label: 'Errors' },
   { id: 'api-doc-golive', label: 'Before you go live' },
 ])
@@ -986,6 +1422,139 @@ const runCheck = async () => {
   else if (age > 300) Object.assign(check, { valid: false, result: `Signature matches, but the timestamp is ${age} s old: refuse it (over 300 s).` })
   else Object.assign(check, { valid: true, result: `Genuine: signature matches and the timestamp is ${age} s old.` })
 }
+
+// ------------------------------------------------------------------ Sure Balls live draw iframe
+
+const embedOrigin = typeof window !== 'undefined' ? window.location.origin : 'https://agents.maxilotto.ng'
+const embedCfg = reactive({
+  layout: 'full' as 'full' | 'compact' | 'tv',
+  theme: 'dark' as 'dark' | 'light',
+  picked: '5,12,24,33',
+  brand: '',
+  controls: true,
+  history: true,
+})
+
+const embedUrl = computed(() => {
+  const qs = new URLSearchParams()
+  if (embedCfg.layout !== 'full') qs.set('layout', embedCfg.layout)
+  if (embedCfg.theme !== 'dark') qs.set('theme', embedCfg.theme)
+  const picks = embedCfg.picked
+    .split(',')
+    .map((s) => Number(s.trim()))
+    .filter((n) => Number.isInteger(n) && n >= 1 && n <= 48)
+  if (picks.length) qs.set('picked', [...new Set(picks)].join(','))
+  const brand = embedCfg.brand.trim().slice(0, 32)
+  if (brand) qs.set('brand', brand)
+  if (!embedCfg.controls) qs.set('controls', '0')
+  if (!embedCfg.history && embedCfg.layout !== 'tv') qs.set('history', '0')
+  if (embedCfg.history && embedCfg.layout === 'tv') qs.set('history', '1')
+  const q = qs.toString()
+  return `${embedOrigin}/embed/sureballs${q ? `?${q}` : ''}`
+})
+
+const embedHtml = computed(() => {
+  const height = embedCfg.layout === 'compact' ? 500 : embedCfg.layout === 'tv' ? 600 : 680
+  return `<iframe
+  id="maxilotto-sureballs"
+  src="${embedUrl.value}"
+  title="MaxiLotto Sure Balls Live Draw"
+  style="width:100%;height:${height}px;border:0;border-radius:16px;overflow:hidden;"
+  allow="autoplay"
+  loading="lazy"
+></iframe>`
+})
+
+const embedParams = [
+  { name: 'layout', def: 'full', about: 'full (header, toolbar, stage & recent draws), compact (narrow sidebar/betslip), or tv (fullscreen canvas).' },
+  { name: 'theme', def: 'dark', about: 'dark or light wrapper around the #13072E broadcast canvas.' },
+  { name: 'picked', def: '(none)', about: 'Comma-separated balls 1–48 (alias highlight) ringed live on the drum & grid with hit checkmarks.' },
+  { name: 'controls', def: '1', about: '1 shows Sound, Replay, 1x/2x, My Numbers picker & Paytable; 0 hides the toolbar.' },
+  { name: 'history', def: '1 (0 in tv)', about: '1 shows clickable recent settled draws with replay drawer; 0 hides it.' },
+  { name: 'sound', def: '0', about: '1 arms studio audio as soon as the viewer clicks anywhere inside the frame.' },
+  { name: 'speed', def: '1', about: 'Initial replay playback speed (1 or 2).' },
+  { name: 'brand', def: '(none)', about: 'Optional short plain-text label (up to 32 chars) shown in the top-left pill.' },
+  { name: 'round', def: '(none)', about: 'Optional roundCode (e.g. SB-20261221-042) to open straight into replaying a settled draw.' },
+]
+
+const embedPostMessageSnippet = `<script>
+  const frame = document.getElementById('maxilotto-sureballs');
+
+  // 1. Dynamically ring the customer's selected numbers as they build a betslip
+  function highlightCustomerPicks(balls) {
+    frame?.contentWindow?.postMessage({ type: 'maxilotto:sureballs:highlight', balls }, '${embedOrigin}');
+  }
+
+  // Optional commands: replay current/past round, return to live, or mute audio
+  // frame.contentWindow.postMessage({ type: 'maxilotto:sureballs:replay', roundCode: 'SB-20261221-042' }, '${embedOrigin}');
+  // frame.contentWindow.postMessage({ type: 'maxilotto:sureballs:live' }, '${embedOrigin}');
+  // frame.contentWindow.postMessage({ type: 'maxilotto:sureballs:mute', muted: true }, '${embedOrigin}');
+
+  // 2. Listen for auto-height, round closes, revealed balls, and settlement
+  window.addEventListener('message', (event) => {
+    if (event.origin !== '${embedOrigin}') return;
+    const msg = event.data;
+    if (!msg || typeof msg.type !== 'string' || !msg.type.startsWith('maxilotto:sureballs:')) return;
+
+    if (msg.type === 'maxilotto:sureballs:resize' && msg.height > 200) {
+      frame.style.height = msg.height + 'px';
+    }
+    if (msg.type === 'maxilotto:sureballs:round_closed') {
+      console.log('Betting closed for', msg.roundCode);
+    }
+    if (msg.type === 'maxilotto:sureballs:ball_revealed') {
+      console.log(\`Ball #\${msg.position}: \${msg.ball} (\${msg.colour})\`, msg.matchedHighlight ? 'HIT!' : '');
+    }
+    if (msg.type === 'maxilotto:sureballs:round_settled') {
+      console.log('Round settled:', msg.roundCode, '2X:', msg.isYellowScreen, '+5:', msg.extra5Balls);
+    }
+  });
+<\/script>`
+
+const embedPreviewOpen = ref(false)
+const embedPreviewHeight = ref(640)
+const embedIframeRef = ref<HTMLIFrameElement | null>(null)
+const embedEventLog = ref<string[]>([])
+
+function onPreviewWindowMessage(ev: MessageEvent) {
+  if (ev.origin !== embedOrigin) return
+  const msg = ev.data as Record<string, unknown> | null
+  if (!msg || typeof msg.type !== 'string' || !msg.type.startsWith('maxilotto:sureballs:')) return
+  if (msg.type === 'maxilotto:sureballs:resize' && typeof msg.height === 'number' && msg.height > 200) {
+    embedPreviewHeight.value = Math.min(920, Math.round(msg.height))
+    return
+  }
+  embedEventLog.value = [JSON.stringify(msg), ...embedEventLog.value].slice(0, 6)
+}
+
+function toggleEmbedPreview() {
+  embedPreviewOpen.value = !embedPreviewOpen.value
+  if (embedPreviewOpen.value) {
+    embedEventLog.value = []
+    window.addEventListener('message', onPreviewWindowMessage)
+  } else {
+    window.removeEventListener('message', onPreviewWindowMessage)
+  }
+}
+
+function sendToPreview(payload: Record<string, unknown>) {
+  embedIframeRef.value?.contentWindow?.postMessage(payload, embedOrigin)
+}
+
+function sendSampleHighlightToPreview() {
+  const pool = Array.from({ length: 48 }, (_, i) => i + 1)
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[pool[i], pool[j]] = [pool[j], pool[i]]
+  }
+  const picks = pool.slice(0, 6).sort((a, b) => a - b)
+  embedCfg.picked = picks.join(',')
+  sendToPreview({ type: 'maxilotto:sureballs:highlight', balls: picks })
+}
+
+onUnmounted(() => {
+  window.removeEventListener('message', onPreviewWindowMessage)
+})
 </script>
 
 <style scoped>

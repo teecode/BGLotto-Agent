@@ -76,6 +76,8 @@ export interface ShopApiAccessView {
   commissions: {
     lotto590Percent: number
     accumulatorPercent: number
+    /** Sent by retail API builds from 2026-12-21 */
+    sureBallsPercent?: number
   }
   virtualAccount?: {
     bank?: string | null

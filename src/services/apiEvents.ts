@@ -28,17 +28,17 @@ export const API_EVENTS: ApiEventInfo[] = [
   {
     type: 'ticket.placed',
     label: 'Ticket placed',
-    when: 'A ticket you placed through the API was booked. Your POST /tickets reply already says this, so most agencies leave it off.',
+    when: 'A ticket you placed through the API was booked. Your POST /tickets reply already says this, so most agencies leave it off. gameType is lotto or sureballs; Sure Balls tickets also carry roundCode and jackpotCode.',
     todo: 'Nothing, unless you want a second confirmation.',
     offByDefault: true,
-    sample: { ticketId: 918273, reference: 'order-10045', customer, dailyGameId: 5120, stake: 1000, commission: 150, placedAt: '2026-12-21T13:58:02+01:00' },
+    sample: { ticketId: 918273, reference: 'order-10045', customer, dailyGameId: 5120, gameType: 'lotto', type: 'single', roundCode: null, jackpotCode: null, stake: 1000, commission: 150, placedAt: '2026-12-21T13:58:02+01:00' },
   },
   {
     type: 'ticket.won',
     label: 'Ticket won',
-    when: 'A ticket won after the draw. paid tells you whether the winnings are already in your agency wallet (automatic settlement) or you still need to cash it out.',
+    when: 'A ticket won after the draw. paid tells you whether the winnings are already in your agency wallet (automatic settlement) or you still need to cash it out. A Sure Balls ticket\'s event comes once its draw has played on screen, with roundCode, jackpotCode, jackpotWonAmount and the 35 balls in draw order.',
     todo: 'Pay your customer on your side. If paid is false, call POST /tickets/{id}/cashout first.',
-    sample: { ticketId: 918273, reference: 'order-10045', customer, dailyGameId: 5120, stake: 1000, wonAmount: 24000, paid: true, result: { winning: [12, 34, 71, 5, 88], machine: [3, 19, 44, 60, 81] } },
+    sample: { ticketId: 918273, reference: 'order-10045', customer, dailyGameId: 5120, gameType: 'lotto', type: 'single', roundCode: null, jackpotCode: null, jackpotWonAmount: null, stake: 1000, wonAmount: 24000, paid: true, result: { winning: [12, 34, 71, 5, 88], machine: [3, 19, 44, 60, 81], extra: null, jackpotCode: null } },
   },
   {
     type: 'ticket.lost',
@@ -46,7 +46,7 @@ export const API_EVENTS: ApiEventInfo[] = [
     when: 'A ticket lost after the draw. Off unless MaxiLotto switches it on, because most tickets lose.',
     todo: 'Mark the order as settled on your side.',
     offByDefault: true,
-    sample: { ticketId: 918274, reference: 'order-10046', customer, dailyGameId: 5120, stake: 500, wonAmount: 0, paid: false, result: { winning: [12, 34, 71, 5, 88], machine: [3, 19, 44, 60, 81] } },
+    sample: { ticketId: 918274, reference: 'order-10046', customer, dailyGameId: 5120, gameType: 'lotto', type: 'accumulator', roundCode: null, jackpotCode: null, jackpotWonAmount: null, stake: 500, wonAmount: 0, paid: false, result: { winning: [12, 34, 71, 5, 88], machine: [3, 19, 44, 60, 81], extra: null, jackpotCode: null } },
   },
   {
     type: 'ticket.cancelled',
@@ -60,7 +60,7 @@ export const API_EVENTS: ApiEventInfo[] = [
     label: 'Result changed',
     when: 'MaxiLotto corrected a draw result after tickets were settled, and this ticket\'s outcome changed. current is the outcome now.',
     todo: 'Update the order and your customer\'s balance to match current.',
-    sample: { ticketId: 918273, reference: 'order-10045', customer, dailyGameId: 5120, current: { status: 'lost', wonAmount: 0, paid: false }, result: { winning: [12, 30, 71, 5, 88], machine: [3, 19, 44, 60, 81] } },
+    sample: { ticketId: 918273, reference: 'order-10045', customer, dailyGameId: 5120, gameType: 'lotto', roundCode: null, current: { status: 'lost', wonAmount: 0, paid: false }, result: { winning: [12, 30, 71, 5, 88], machine: [3, 19, 44, 60, 81], extra: null, jackpotCode: null } },
   },
   {
     type: 'draw.payouts_held',
