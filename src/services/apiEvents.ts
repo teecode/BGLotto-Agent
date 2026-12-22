@@ -4,6 +4,9 @@
  *
  * MaxiLotto chooses which events an agency receives (Retail Admin, API Access tab). The agency sees its list as
  * view.permissions.webhookEvents. account.switched_off and webhook.test are always sent.
+ *
+ * A test of any type can be sent from the Try it tab (or POST /webhooks/test). It has made-up data in the same
+ * shape (ids 0, references starting "test-"), "test": true in the body and the header X-MaxiLotto-Test: true.
  */
 
 export interface ApiEventInfo {
@@ -123,14 +126,14 @@ export const API_EVENTS: ApiEventInfo[] = [
     label: 'Customer blocked',
     when: 'MaxiLotto blocked one of your API customers. New tickets for them are refused with customer_blocked; their existing tickets still settle.',
     todo: 'Stop offering play to that customer.',
-    sample: { customer, status: 'blocked' },
+    sample: { customer, status: 'blocked', reason: 'Checking a payment dispute' },
   },
   {
     type: 'customer.unblocked',
     label: 'Customer unblocked',
     when: 'MaxiLotto unblocked one of your API customers; they can play again.',
     todo: 'Offer play to that customer again.',
-    sample: { customer, status: 'active' },
+    sample: { customer, status: 'active', reason: null },
   },
   {
     type: 'account.switched_off',
@@ -143,8 +146,8 @@ export const API_EVENTS: ApiEventInfo[] = [
   {
     type: 'webhook.test',
     label: 'Test event',
-    when: 'You pressed "Send a test event" on the agency web. Always sent.',
-    todo: 'Check that your server verified the signature and answered 2xx.',
+    when: 'You sent a plain test from the agency web (Keys & Webhook, or Try it) or POST /webhooks/test without a type. Always sent, with "test": true.',
+    todo: 'Check that your server verified the signature and answered 2xx. Change nothing on your side.',
     always: true,
     sample: { shopId: 204, shopCode: 'ABC001', message: 'MaxiLotto Retail API webhook test attempt.' },
   },
@@ -160,10 +163,10 @@ export function eventLabel(type: string): string {
   return byType.get(type)?.label ?? type
 }
 
-/** A whole webhook body as your server receives it */
+/** A whole webhook body as your server receives it. test is true only on a test notification. */
 export function sampleBody(e: ApiEventInfo): string {
   return JSON.stringify(
-    { id: 'evt_5f2c9a1b7d3e4f60a1b2c3d4', type: e.type, createdAt: '2026-12-21T14:02:11+01:00', data: e.sample },
+    { id: 'evt_5f2c9a1b7d3e4f60a1b2c3d4', type: e.type, test: false, createdAt: '2026-12-21T14:02:11+01:00', data: e.sample },
     null,
     2,
   )

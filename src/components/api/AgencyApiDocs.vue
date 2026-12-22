@@ -144,8 +144,9 @@
               <li>X-MaxiLotto-Delivery: evt_5f2c… (same id on every retry)</li>
               <li>X-MaxiLotto-Timestamp: 1766325731 (Unix seconds)</li>
               <li>X-MaxiLotto-Signature: v1=&lt;64 hex characters&gt;</li>
+              <li>X-MaxiLotto-Test: true (only on a test notification)</li>
             </ul>
-            <p class="mt-2 text-xs text-navy-400">The body is <code class="font-mono">{ id, type, createdAt, data }</code>. Customers appear only as <code class="font-mono">{ id, externalReference }</code>: never a name, email or phone.</p>
+            <p class="mt-2 text-xs text-navy-400">The body is <code class="font-mono">{ id, type, test, createdAt, data }</code>. Customers appear only as <code class="font-mono">{ id, externalReference }</code>: never a name, email or phone.</p>
           </div>
           <div class="rounded-xl border border-gray-100 p-4 text-sm dark:border-navy-700">
             <p class="font-semibold text-navy-700 dark:text-white">What your server must do</p>
@@ -153,6 +154,7 @@
               <li>Check the signature (below) before trusting anything in the body.</li>
               <li>Answer any 2xx within 10 seconds; do slow work afterwards.</li>
               <li>Keep the X-MaxiLotto-Delivery id and ignore an id you have already handled: retries and resends reuse it.</li>
+              <li>When <code class="font-mono">test</code> is true, change nothing: no payout, no balance change.</li>
             </ol>
             <p class="mt-2 text-xs text-navy-400">
               No 2xx? MaxiLotto tries again after 30 s, 2 min, 10 min, 30 min, 1 h, 3 h, 6 h and 12 h, then marks the event failed and emails
@@ -160,6 +162,15 @@
             </p>
           </div>
         </div>
+
+        <h3 id="api-doc-webhook-tests" class="doc-h3">Test notifications</h3>
+        <p class="doc-p">
+          Send yourself a test of any event from the Try it tab (Webhooks) or with <code class="font-mono">POST /webhooks/test</code>, even an event
+          MaxiLotto has not switched on for you yet. It is signed and delivered like a real one, with the same fields, made-up values (ids are 0,
+          references start with <code class="font-mono">test-</code>), <code class="font-mono">"test": true</code> in the body and the header
+          <code class="font-mono">X-MaxiLotto-Test: true</code>. Real events always have <code class="font-mono">"test": false</code> and no such header.
+          Tests are on the Deliveries tab marked Test, and you can send them again to check that your server ignores a repeated delivery id.
+        </p>
 
         <h3 id="api-doc-signature" class="doc-h3">Checking the signature</h3>
         <p class="doc-p">
@@ -603,7 +614,7 @@ const sureBallsTicket = {
 // 27, 31, 40 and 48 are not drawn, so no line of the main bet completes; the first five add up to 83, under 122.5
 const sureBallsResult = { winning: [17, 4, 33, 20, 9, 21, 18, 2, 29, 12, 45, 6, 38, 14, 30, 1, 25, 43, 11, 36, 19, 7, 46, 23, 34, 3, 28, 41, 15, 10, 39, 26, 5, 47, 22], machine: null, extra: [31, 8, 44, 16, 13], jackpotCode: '7310' }
 const payout = { payoutId: 33012, reference: 'wd-2026-12-21-1', amount: 250000, status: 'Payout requested', statusCode: 'PR', paid: false, requestedAt: '2026-12-21T10:15:00+01:00', bankName: 'Wema Bank', accountNumber: '0123456789' }
-const eventView = { id: 'evt_5f2c9a1b7d3e4f60a1b2c3d4', type: 'ticket.won', createdAt: '2026-12-21T21:40:00+01:00', status: 'delivered', attempts: 1, lastAttemptAt: '2026-12-21T21:40:01+01:00', lastStatusCode: 200, lastError: null, deliveredAt: '2026-12-21T21:40:01+01:00', nextAttemptAt: null, customerId: 7781, ticketId: 918273, resendCount: 0, lastResentAt: null, lastResentBy: null }
+const eventView = { id: 'evt_5f2c9a1b7d3e4f60a1b2c3d4', type: 'ticket.won', test: false, createdAt: '2026-12-21T21:40:00+01:00', status: 'delivered', attempts: 1, lastAttemptAt: '2026-12-21T21:40:01+01:00', lastStatusCode: 200, lastError: null, deliveredAt: '2026-12-21T21:40:01+01:00', nextAttemptAt: null, customerId: 7781, ticketId: 918273, resendCount: 0, lastResentAt: null, lastResentBy: null }
 
 const groups = computed<Array<{ id: string; title: string; about: string; endpoints: Endpoint[] }>>(() => [
   {
@@ -722,16 +733,23 @@ const groups = computed<Array<{ id: string; title: string; about: string; endpoi
   {
     id: 'games',
     title: 'Draws, bet types and game rules',
-    about: 'Read these before building a ticket. Bet types and betting rules change rarely; cache them for a few minutes. A new Sure Balls round opens every few minutes, so read GET /daily-games (or GET /sureballs) for the round open now.',
+    about: 'Read these before building a ticket. Bet types and betting rules change rarely; cache them for a few minutes. A new Sure Balls round opens every few minutes, so read GET /daily-games?gameType=sureballs (or GET /sureballs) for the round open now.',
     endpoints: [
       {
         id: 'daily-games',
         method: 'GET',
         path: '/daily-games',
         title: 'Draws open for tickets',
-        about: 'Use id as dailyGameId. gameType lotto is a 5/90 draw; it takes tickets until closesAt, machineNumbersAllowed says whether drawSet machine or double may be used, and accumulatorAllowed whether accumulators are taken now. gameType sureballs is the Sure Balls round open now (single tickets only); the next round has a new id.',
+        about: 'Use id as dailyGameId. Without gameType you get the 5/90 draws only: each takes tickets until closesAt, machineNumbersAllowed says whether drawSet machine or double may be used, and accumulatorAllowed whether accumulators are taken now. Ask for gameType=sureballs to get the Sure Balls round open now (single tickets only; the next round has a new id).',
+        params: [
+          { name: 'gameType', in: 'query', about: 'lotto (5/90 draws, the default), sureballs (the Sure Balls round open now: one item, or none between rounds) or all (both, by closing time). Any other value is invalid_request.' },
+        ],
+        notes: [
+          '?gameType=sureballs answers a list with the one round open now (gameType sureballs, with its roundCode), or [] between rounds and while Sure Balls is off. Read it again for each new ticket: a round lasts a few minutes.',
+        ],
         status: '200 OK',
-        response: [sureBallsRound, { id: 5120, gameId: 12, name: 'Lucky Tuesday', gameType: 'lotto', drawDate: '2026-12-21', roundCode: null, opensAt: '2026-12-21T08:00:00+01:00', closesAt: '2026-12-21T19:45:00+01:00', machineNumbersAllowed: true, accumulatorAllowed: true }],
+        response: [{ id: 5120, gameId: 12, name: 'Lucky Tuesday', gameType: 'lotto', drawDate: '2026-12-21', roundCode: null, opensAt: '2026-12-21T08:00:00+01:00', closesAt: '2026-12-21T19:45:00+01:00', machineNumbersAllowed: true, accumulatorAllowed: true }],
+        errors: ['invalid_request (400)'],
       },
       {
         id: 'bet-types',
@@ -855,7 +873,7 @@ const groups = computed<Array<{ id: string; title: string; about: string; endpoi
         method: 'POST',
         path: '/tickets',
         title: 'Place a Sure Balls ticket',
-        about: 'On the round open now (GET /daily-games, gameType sureballs). Single tickets only, one draw. A ticket of at least the jackpot minimum gets a jackpotCode. The ids here are examples: take yours from GET /bet-types (gameType sureballs).',
+        about: 'On the round open now (GET /daily-games?gameType=sureballs). Single tickets only, one draw. A ticket of at least the jackpot minimum gets a jackpotCode. The ids here are examples: take yours from GET /bet-types (gameType sureballs).',
         body: { reference: 'order-10052', customerId: 7781, dailyGameId: sureBallsRound.id, bets: [{ betTypeId: 301, numbers: [3, 9, 14, 22, 27, 31, 40, 48], stakePerLine: 50 }, { betTypeId: 311, stakePerLine: 100 }] },
         notes: [
           'stakePerLine must be within the per-line limits (minStake–maxStake of the bet type), and the whole ticket within minTicketStake–maxTicketStake of GET /sureballs.',
@@ -1138,6 +1156,35 @@ const groups = computed<Array<{ id: string; title: string; about: string; endpoi
         status: '200 OK',
         response: { valid: true, timestampValid: true, reason: 'ok' },
       },
+      {
+        id: 'events-test',
+        method: 'POST',
+        path: '/webhooks/test',
+        title: 'Send yourself a test notification',
+        about: 'Queues a test of any event type to your webhook address, sent within a few seconds. Leave type out (or send {}) for webhook.test. The data has the real event\'s fields with made-up values, the body has "test": true and the header X-MaxiLotto-Test: true; nothing is charged, paid or changed. Read how your server answered with GET /webhooks/events/{id}.',
+        body: { type: 'ticket.won' },
+        params: [
+          { name: 'type', in: 'body', about: 'Any event in the Events list, including ones MaxiLotto has not switched on for you, account.switched_off and webhook.test.' },
+        ],
+        notes: ['Your access must be on and a webhook address set. The test is listed with your other events, with test: true.'],
+        status: '200 OK',
+        response: {
+          ...eventView,
+          id: 'evt_9a7d0c3e5b1f42d8a6c4e2f0',
+          test: true,
+          status: 'pending',
+          attempts: 0,
+          lastAttemptAt: null,
+          lastStatusCode: null,
+          deliveredAt: null,
+          nextAttemptAt: '2026-12-21T22:05:00+01:00',
+          customerId: null,
+          ticketId: null,
+          body: '{"id":"evt_9a7d0c3e5b1f42d8a6c4e2f0","type":"ticket.won","test":true,"createdAt":"2026-12-21T22:05:00+01:00","data":{"ticketId":0,"reference":"test-ticket",…}}',
+          attemptHistory: [],
+        },
+        errors: ['invalid_request (400)', 'no_webhook (400)', 'api_access_inactive (403)'],
+      },
     ],
   },
 ])
@@ -1148,7 +1195,7 @@ const quickStart = computed(() => {
   return [
     { title: 'Make an API key', text: 'On the Keys & Webhook tab. Copy the secret straight away: it is shown once. Add your server\'s IP to the whitelist if you want only it to be able to call.', endpoint: undefined },
     { title: 'Log in', text: 'Keep the accessToken; send it as Authorization: Bearer <token> on every other call.', endpoint: find('login') },
-    { title: 'Find an open draw and a bet type', text: 'GET /daily-games for dailyGameId, GET /bet-types for betTypeId, and GET /betting-rules for the limits a ticket must keep.', endpoint: find('daily-games') },
+    { title: 'Find an open draw and a bet type', text: 'GET /daily-games for a 5/90 dailyGameId (?gameType=sureballs for the Sure Balls round), GET /bet-types for betTypeId, and GET /betting-rules for the limits a ticket must keep.', endpoint: find('daily-games') },
     { title: 'Record your customer', text: 'Once per player. Keep the id it returns.', endpoint: find('customer-create') },
     { title: 'Place the ticket', text: 'With your own reference, so a retry never books it twice. The stake comes out of your agency wallet and your commission goes in.', endpoint: find('ticket-place') },
   ]
@@ -1232,7 +1279,7 @@ const rules = computed(() => [
   {
     title: 'Sure Balls',
     lines: [
-      'A round every few minutes: 35 of 48 balls drawn in order. Single tickets on the round open now (GET /daily-games); stakes are limited per line.',
+      'A round every few minutes: 35 of 48 balls drawn in order. Single tickets on the round open now (GET /daily-games?gameType=sureballs); stakes are limited per line.',
       'Results and the win or loss event come once the draw has played on screen. Winnings are paid like any other ticket\'s.',
     ],
   },
@@ -1271,7 +1318,8 @@ const rules = computed(() => [
 ])
 
 const errors = [
-  { http: 400, code: 'invalid_request', about: 'The body is not JSON (send Content-Type: application/json), or a query value is not one the call takes (for example gameType on GET /bet-types).' },
+  { http: 400, code: 'invalid_request', about: 'The body is not JSON (send Content-Type: application/json), or a value is not one the call takes (for example gameType on GET /daily-games or GET /bet-types, or type on POST /webhooks/test).' },
+  { http: 400, code: 'no_webhook', about: 'Set a webhook address on the Keys & Webhook tab first (POST /webhooks/test and resending events need one).' },
   { http: 400, code: 'invalid_customer / invalid_ticket / invalid_stake / invalid_reference', about: 'A field is missing or wrong, or the ticket total is outside ₦5–₦50,000; message says which.' },
   { http: 401, code: 'invalid_credentials / invalid_token', about: 'Wrong key or secret, or the token ran out: log in again.' },
   { http: 402, code: 'insufficient_balance', about: 'Wallet plus credit limit cannot cover it. Fund your wallet.' },

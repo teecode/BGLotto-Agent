@@ -551,7 +551,10 @@
             <tbody class="divide-y divide-gray-100 dark:divide-navy-700">
               <tr v-for="d in deliveries.data" :key="d.id">
                 <td class="py-3 pr-4">
-                  <p class="font-semibold text-navy-700 dark:text-white">{{ eventLabel(d.type) }}</p>
+                  <p class="flex items-center gap-1.5 font-semibold text-navy-700 dark:text-white">
+                    {{ eventLabel(d.type) }}
+                    <span v-if="d.test" class="test-badge" title="A test notification: made-up data, &quot;test&quot;: true in the body">Test</span>
+                  </p>
                   <p class="font-mono text-[11px] text-navy-400">
                     {{ d.type }}<span v-if="d.ticketId"> · ticket #{{ d.ticketId }}</span><span v-if="d.customerId"> · customer #{{ d.customerId }}</span>
                   </p>
@@ -773,7 +776,24 @@
     <AgencyApiDocs v-else-if="activeTab === 'docs'" :view="view" @notify="notify" />
 
     <!-- ======================== TRY IT ======================== -->
-    <div v-else-if="activeTab === 'try'" class="grid gap-5 xl:grid-cols-12">
+    <div v-else-if="activeTab === 'try'" class="space-y-4">
+      <div class="inline-flex rounded-xl bg-gray-100 p-1 dark:bg-navy-900" role="tablist" aria-label="What to try">
+        <button
+          v-for="m in tryModes"
+          :key="m.id"
+          type="button"
+          role="tab"
+          :aria-selected="tryMode === m.id"
+          class="inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-sm font-semibold"
+          :class="tryMode === m.id ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-white' : 'text-navy-500 hover:text-navy-700 dark:text-navy-300'"
+          @click="setTryMode(m.id)"
+        >
+          <AppIcon :name="m.icon" class="size-4" />
+          {{ m.label }}
+        </button>
+      </div>
+
+    <div v-if="tryMode === 'calls'" class="grid gap-5 xl:grid-cols-12">
       <div class="space-y-4 xl:col-span-5">
         <div class="card-box">
           <h2 class="text-base font-bold text-navy-700 dark:text-white">Try the API from here</h2>
@@ -867,6 +887,132 @@
       </div>
     </div>
 
+    <!-- Webhook tests -->
+    <div v-else class="grid gap-5 xl:grid-cols-12">
+      <div class="space-y-4 xl:col-span-5">
+        <div class="card-box">
+          <h2 class="text-base font-bold text-navy-700 dark:text-white">Test your webhook</h2>
+          <p class="mt-1 text-sm text-navy-400">
+            MaxiLotto posts a test of the event you pick to your webhook address, signed with your secret like every real event. The data is made up
+            but has exactly the fields of the real event (ids are 0, references start with <code class="font-mono text-xs">test-</code>).
+          </p>
+          <div class="mt-3 flex items-start gap-2 rounded-xl border border-violet-200 bg-violet-50 p-3 text-xs text-violet-900 dark:border-violet-500/30 dark:bg-violet-500/10 dark:text-violet-200">
+            <AppIcon name="info" class="mt-0.5 size-4 shrink-0" />
+            <span>
+              How to tell a test: the body has <code class="font-mono font-semibold">"test": true</code> (real events have
+              <code class="font-mono">false</code>) and the header <code class="font-mono font-semibold">X-MaxiLotto-Test: true</code> is sent. Nothing changes
+              in your wallet, tickets or customers.
+            </span>
+          </div>
+
+          <div class="mt-3 text-xs">
+            <p class="text-navy-400">Sent to</p>
+            <p v-if="view.webhookUrl" class="break-all font-mono font-semibold text-navy-700 dark:text-white">{{ view.webhookUrl }}</p>
+            <p v-else class="flex flex-wrap items-center gap-2 font-semibold text-amber-700 dark:text-amber-300">
+              No webhook address yet.
+              <button type="button" class="underline" @click="switchTab('settings')">Set it on Keys &amp; Webhook</button>
+            </p>
+            <p v-if="view.status !== 'active'" class="mt-1 font-semibold text-red-600 dark:text-red-400">Your API access is not on, so tests cannot be sent.</p>
+          </div>
+
+          <label class="mt-4 block text-xs font-semibold text-navy-500">
+            Event to test
+            <select v-model="whTest.type" class="field mt-1 w-full">
+              <optgroup label="Events you receive">
+                <option v-for="ev in receivedEvents" :key="ev.type" :value="ev.type">{{ ev.label }} · {{ ev.type }}</option>
+              </optgroup>
+              <optgroup v-if="notReceivedEvents.length" label="Not switched on for you (you can still test them)">
+                <option v-for="ev in notReceivedEvents" :key="ev.type" :value="ev.type">{{ ev.label }} · {{ ev.type }}</option>
+              </optgroup>
+            </select>
+          </label>
+          <div v-if="testEventInfo" class="mt-2 rounded-xl bg-gray-50 p-3 text-xs text-navy-500 dark:bg-navy-900/60 dark:text-navy-300">
+            <p>{{ testEventInfo.when }}</p>
+            <p class="mt-1"><span class="font-semibold text-navy-700 dark:text-white">Your server should:</span> {{ testEventInfo.todo }}</p>
+            <p v-if="!eventOn(testEventInfo.type)" class="mt-1 font-semibold text-amber-700 dark:text-amber-300">
+              MaxiLotto does not send you this event yet. The test still goes, so you can build its handler first.
+            </p>
+          </div>
+
+          <div class="mt-3 flex flex-wrap gap-2">
+            <button type="button" class="btn-main inline-flex items-center gap-1.5" :disabled="!canTestWebhook || whTest.sending" @click="sendTypedTest">
+              <AppIcon name="play" class="size-3.5" />
+              {{ whTest.sending ? 'Sending…' : 'Send test' }}
+            </button>
+            <button type="button" class="btn-line" :disabled="!canTestWebhook || whTest.sending" @click="sendEveryTest">
+              Send one of each you receive ({{ receivedEvents.length }})
+            </button>
+          </div>
+        </div>
+
+        <div class="card-box">
+          <h2 class="text-base font-bold text-navy-700 dark:text-white">What arrives</h2>
+          <pre class="mt-2 whitespace-pre-wrap break-words rounded-xl bg-navy-900 p-3 font-mono text-[11px] leading-relaxed text-gray-100">{{ testRequestPreview }}</pre>
+          <p class="mt-3 text-sm font-semibold text-navy-700 dark:text-white">A test is passed when your server:</p>
+          <ol class="mt-1 list-decimal space-y-1 pl-5 text-xs text-navy-500 dark:text-navy-300">
+            <li>answers any 2xx within 10 seconds (the result shows here as Delivered);</li>
+            <li>checks the signature before reading the body (<button type="button" class="font-semibold text-brand-600 underline dark:text-brand-300" @click="switchTab('docs')">how</button>, or the "Check a signature" call under API calls);</li>
+            <li>ignores an X-MaxiLotto-Delivery id it has already handled: press "Send again" on a result and the same id comes again;</li>
+            <li>sees <code class="font-mono">"test": true</code> and changes nothing on your side.</li>
+          </ol>
+        </div>
+      </div>
+
+      <div class="xl:col-span-7">
+        <div class="card-box">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-base font-bold text-navy-700 dark:text-white">Results</h2>
+            <div class="flex items-center gap-3 text-xs">
+              <span v-if="testsWaiting" class="inline-flex items-center gap-1 text-navy-400">
+                <AppIcon name="refresh" class="size-3.5 animate-spin" />
+                Waiting for your server…
+              </span>
+              <button v-if="whTest.runs.length" type="button" class="font-semibold text-navy-500 underline" @click="clearTestRuns">Clear</button>
+            </div>
+          </div>
+          <p v-if="!whTest.runs.length" class="mt-6 pb-6 text-center text-sm text-navy-400">
+            Tests you send show here with your server's answer, usually within 10 seconds. Every test is also on the Deliveries tab, marked Test.
+          </p>
+          <ul v-else class="mt-3 space-y-3">
+            <li v-for="run in whTest.runs" :key="run.detail.id" class="rounded-xl border border-gray-100 p-3 dark:border-navy-700">
+              <div class="flex flex-wrap items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <p class="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-navy-700 dark:text-white">
+                    {{ eventLabel(run.detail.type) }}
+                    <span class="test-badge">Test</span>
+                  </p>
+                  <p class="break-all font-mono text-[11px] text-navy-400">{{ run.detail.type }} · {{ run.detail.id }}</p>
+                </div>
+                <div class="text-right">
+                  <span class="rounded-full px-2 py-0.5 text-xs font-semibold" :class="deliveryStatusClass(run.detail.status)">{{ deliveryStatusLabel(run.detail.status) }}</span>
+                  <p class="mt-0.5 text-[11px] text-navy-400">sent {{ fmtClock(run.sentAt) }}</p>
+                </div>
+              </div>
+
+              <p class="mt-2 text-xs" :class="testOutcome(run).cls">{{ testOutcome(run).text }}</p>
+              <p v-if="lastAttempt(run)?.responseSnippet" class="mt-1 break-all rounded-lg bg-gray-50 px-2 py-1 font-mono text-[11px] text-navy-500 dark:bg-navy-900/60 dark:text-navy-300">
+                Your server said: {{ lastAttempt(run)?.responseSnippet }}
+              </p>
+
+              <div class="mt-2 flex flex-wrap gap-3 text-xs font-semibold">
+                <button type="button" class="text-brand-600 hover:underline dark:text-brand-300" @click="run.showBody = !run.showBody">{{ run.showBody ? 'Hide body' : 'Body sent' }}</button>
+                <button v-if="!run.polling" type="button" class="text-navy-600 hover:underline dark:text-navy-200" @click="refreshTestRun(run)">Check again</button>
+                <button v-if="!run.polling && canTestWebhook" type="button" class="text-navy-600 hover:underline dark:text-navy-200" @click="resendTestRun(run)">Send again</button>
+                <button type="button" class="text-navy-600 hover:underline dark:text-navy-200" @click="inspectDelivery(run.detail.id)">Every try</button>
+              </div>
+              <div v-if="run.showBody" class="mt-2">
+                <div class="flex justify-end">
+                  <button type="button" class="text-[11px] font-semibold text-brand-600 hover:underline dark:text-brand-300" @click="copy(run.detail.body)">Copy exactly as sent</button>
+                </div>
+                <pre class="mt-1 max-h-72 overflow-auto rounded-xl bg-navy-900 p-3 font-mono text-[11px] text-gray-100">{{ prettyBody(run.detail.body) }}</pre>
+              </div>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    </div>
+
     <!-- ======================== AUDIT ======================== -->
     <div v-else-if="activeTab === 'audit'" class="card-box !p-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
@@ -943,7 +1089,10 @@
       <div class="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl dark:bg-navy-800" role="dialog" aria-modal="true">
         <div class="flex items-start justify-between gap-3">
           <div>
-            <h3 class="text-base font-bold text-navy-700 dark:text-white">{{ eventLabel(deliveryDetail.type) }}</h3>
+            <h3 class="flex items-center gap-1.5 text-base font-bold text-navy-700 dark:text-white">
+              {{ eventLabel(deliveryDetail.type) }}
+              <span v-if="deliveryDetail.test" class="test-badge">Test</span>
+            </h3>
             <p class="font-mono text-xs text-navy-400">{{ deliveryDetail.type }} · {{ deliveryDetail.id }}</p>
           </div>
           <button type="button" class="text-sm font-semibold text-navy-400 hover:text-navy-700" @click="deliveryDetail = null">Close</button>
@@ -1105,7 +1254,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppIcon, { type IconName } from '@/components/AppIcon.vue'
 import AgencyApiDocs from '@/components/api/AgencyApiDocs.vue'
@@ -1121,6 +1270,7 @@ import {
   type ShopApiKeyCreated,
   type ShopApiWebhookEventDetail,
   type ShopApiWebhookEventView,
+  type ShopWebhookAttemptView,
   type ShopIntegrationCustomerDetail,
   type ShopIntegrationPage,
   type ShopIntegrationTicket,
@@ -1207,6 +1357,7 @@ const eventOn = (type: string) => {
   return Boolean(ev?.always) || (view.value?.permissions?.webhookEvents ?? []).includes(type)
 }
 const receivedEvents = computed(() => API_EVENTS.filter((e) => eventOn(e.type)))
+const notReceivedEvents = computed(() => API_EVENTS.filter((e) => !eventOn(e.type)))
 
 const webhookHealth = computed(() => {
   const v = view.value
@@ -1312,7 +1463,7 @@ const refreshAll = async () => {
 const switchTab = async (tab: TabId) => {
   activeTab.value = tab
   // The tab is kept in the address, so a refresh or a shared link opens the same tab
-  router.replace({ query: { ...route.query, tab: tab === 'overview' ? undefined : tab } }).catch(() => undefined)
+  router.replace({ query: { ...route.query, tab: tab === 'overview' ? undefined : tab, try: tab === 'try' ? route.query.try : undefined } }).catch(() => undefined)
   await loadTab(tab)
 }
 
@@ -1411,7 +1562,8 @@ const rotateWebhookSecret = async () => {
 const sendTestWebhook = async () => {
   try {
     const res = await agencyApiAccess.testWebhook()
-    notify('ok', `Test event ${res.eventId} is on its way. It shows on the Deliveries tab within a minute.`)
+    trackTestRun(res.event)
+    notify('ok', `Test event ${res.eventId} is on its way. See your server's answer under Try it → Webhooks, or on the Deliveries tab.`)
     if (activeTab.value === 'webhooks') await loadDeliveries(1)
   } catch (err) {
     notify('error', errMsg(err))
@@ -1616,6 +1768,155 @@ const loadAudit = async (page: number) => {
 
 const apiBase = partnerApiBase()
 
+type TryMode = 'calls' | 'webhooks'
+const tryModes: Array<{ id: TryMode; label: string; icon: IconName }> = [
+  { id: 'calls', label: 'API calls', icon: 'code' },
+  { id: 'webhooks', label: 'Webhooks', icon: 'bell' },
+]
+const tryMode = ref<TryMode>(route.query.try === 'webhooks' ? 'webhooks' : 'calls')
+const setTryMode = (m: TryMode) => {
+  tryMode.value = m
+  router.replace({ query: { ...route.query, try: m === 'calls' ? undefined : m } }).catch(() => undefined)
+}
+
+// ---- webhook tests: sent through the agency web (no API key needed), then watched until the agency's server answers
+
+interface WebhookTestRun {
+  detail: ShopApiWebhookEventDetail
+  sentAt: number
+  polling: boolean
+  gaveUp: boolean
+  showBody: boolean
+}
+
+/** How long a test is watched for its first answer. The sender tries every few seconds and waits up to 10 s for a server. */
+const TEST_WATCH_MS = 60_000
+const TEST_POLL_MS = 2_000
+
+const whTest = reactive({ type: 'webhook.test', sending: false, runs: [] as WebhookTestRun[] })
+let testPollTimer: ReturnType<typeof setInterval> | null = null
+
+const canTestWebhook = computed(() => Boolean(view.value?.webhookUrl) && view.value?.status === 'active')
+const testEventInfo = computed(() => API_EVENTS.find((e) => e.type === whTest.type))
+const testsWaiting = computed(() => whTest.runs.some((r) => r.polling))
+
+const testRequestPreview = computed(() =>
+  [
+    `POST ${view.value?.webhookUrl || 'https://your-server.example.com/maxilotto/webhooks'}`,
+    'Content-Type: application/json; charset=utf-8',
+    `X-MaxiLotto-Event: ${whTest.type}`,
+    'X-MaxiLotto-Delivery: evt_…  (same id on every retry)',
+    'X-MaxiLotto-Timestamp: 1766325731',
+    'X-MaxiLotto-Signature: v1=…',
+    'X-MaxiLotto-Test: true   (tests only)',
+    '',
+    `{ "id": "evt_…", "type": "${whTest.type}", "test": true, "createdAt": "…", "data": { … } }`,
+  ].join('\n'),
+)
+
+/** The answer to the latest try. A resend sets attempts back to 0 but keeps the history, so older answers do not count then. */
+const lastAttempt = (run: WebhookTestRun): ShopWebhookAttemptView | undefined =>
+  run.detail.attempts > 0 || run.detail.status === 'delivered' ? run.detail.attemptHistory?.[run.detail.attemptHistory.length - 1] : undefined
+
+const testOutcome = (run: WebhookTestRun): { text: string; cls: string } => {
+  const d = run.detail
+  const a = lastAttempt(run)
+  if (d.status === 'delivered') {
+    return { text: `Passed: your server answered${a?.httpStatus ? ` HTTP ${a.httpStatus}` : ''}${a ? ` in ${a.durationMs} ms` : ''}.`, cls: 'font-semibold text-emerald-600 dark:text-emerald-400' }
+  }
+  if (a) {
+    // error already names the code ("Answered 500 Internal Server Error", "No answer within 10 seconds")
+    const why = a.error || (a.httpStatus ? `HTTP ${a.httpStatus}` : 'no 2xx answer')
+    const next = d.status === 'retrying' && d.nextAttemptAt ? ` MaxiLotto tries again at ${fmtTime(d.nextAttemptAt)}.` : ''
+    return { text: `Not passed: ${why}${a.durationMs ? ` after ${a.durationMs} ms` : ''}.${next}`, cls: 'font-semibold text-red-600 dark:text-red-400' }
+  }
+  if (run.gaveUp) return { text: 'Not tried yet. Press "Check again" in a minute, or look on the Deliveries tab.', cls: 'text-amber-700 dark:text-amber-300' }
+  return { text: 'Queued: MaxiLotto sends it within a few seconds.', cls: 'text-navy-400' }
+}
+
+const stopTestPolling = () => {
+  if (testPollTimer) clearInterval(testPollTimer)
+  testPollTimer = null
+}
+
+const refreshTestRun = async (run: WebhookTestRun) => {
+  try {
+    run.detail = await agencyApiAccess.getDelivery(run.detail.id)
+  } catch {
+    // keep what we have; the next poll tries again
+  }
+  // The first answer (good or bad) ends the watch; a retry is minutes away
+  if (run.detail.status !== 'pending' || run.detail.attempts > 0) run.polling = false
+  else if (Date.now() - run.sentAt > TEST_WATCH_MS) {
+    run.polling = false
+    run.gaveUp = true
+  }
+}
+
+const pollTestRuns = async () => {
+  const watched = whTest.runs.filter((r) => r.polling)
+  if (!watched.length) {
+    stopTestPolling()
+    return
+  }
+  await Promise.all(watched.map(refreshTestRun))
+  if (!whTest.runs.some((r) => r.polling)) stopTestPolling()
+}
+
+const trackTestRun = (detail: ShopApiWebhookEventDetail) => {
+  whTest.runs.unshift({ detail, sentAt: Date.now(), polling: true, gaveUp: false, showBody: false })
+  if (whTest.runs.length > 40) whTest.runs.length = 40
+  if (!testPollTimer) testPollTimer = setInterval(pollTestRuns, TEST_POLL_MS)
+}
+
+const sendTestOf = async (type: string) => {
+  const res = await agencyApiAccess.testWebhook(type)
+  trackTestRun(res.event)
+}
+
+const sendTypedTest = async () => {
+  whTest.sending = true
+  try {
+    await sendTestOf(whTest.type)
+  } catch (err) {
+    notify('error', errMsg(err))
+  } finally {
+    whTest.sending = false
+  }
+}
+
+const sendEveryTest = async () => {
+  whTest.sending = true
+  try {
+    for (const ev of receivedEvents.value) await sendTestOf(ev.type)
+    notify('ok', `${receivedEvents.value.length} test notifications are on their way.`)
+  } catch (err) {
+    notify('error', errMsg(err))
+  } finally {
+    whTest.sending = false
+  }
+}
+
+const resendTestRun = async (run: WebhookTestRun) => {
+  try {
+    await agencyApiAccess.resendDelivery(run.detail.id)
+    run.sentAt = Date.now()
+    run.gaveUp = false
+    run.detail = await agencyApiAccess.getDelivery(run.detail.id)
+    run.polling = true
+    if (!testPollTimer) testPollTimer = setInterval(pollTestRuns, TEST_POLL_MS)
+  } catch (err) {
+    notify('error', errMsg(err))
+  }
+}
+
+const clearTestRuns = () => {
+  stopTestPolling()
+  whTest.runs.splice(0)
+}
+
+onBeforeUnmount(stopTestPolling)
+
 interface Preset {
   label: string
   method: 'GET' | 'POST'
@@ -1627,7 +1928,8 @@ interface Preset {
 const presets: Preset[] = [
   { label: 'Account', method: 'GET', path: '/account' },
   { label: 'Balance', method: 'GET', path: '/balance' },
-  { label: 'Open draws', method: 'GET', path: '/daily-games' },
+  { label: 'Open draws', method: 'GET', path: '/daily-games', note: '5/90 draws open now. Add ?gameType=sureballs for the Sure Balls round, or ?gameType=all for both.' },
+  { label: 'Sure Balls round', method: 'GET', path: '/daily-games?gameType=sureballs' },
   { label: 'Bet types', method: 'GET', path: '/bet-types' },
   { label: 'Betting rules', method: 'GET', path: '/betting-rules' },
   { label: 'Sure Balls', method: 'GET', path: '/sureballs' },
@@ -1679,6 +1981,13 @@ const presets: Preset[] = [
   { label: 'Tickets', method: 'GET', path: '/tickets?page=1&pageSize=10' },
   { label: 'Commissions', method: 'GET', path: '/commissions' },
   { label: 'Webhook events', method: 'GET', path: '/webhooks/events?page=1&pageSize=10' },
+  {
+    label: 'Send test webhook',
+    method: 'POST',
+    path: '/webhooks/test',
+    body: () => ({ type: 'ticket.won' }),
+    note: 'Any event type, or {} for webhook.test. Made-up data with "test": true; nothing is charged or paid. Try it → Webhooks shows your server\'s answer.',
+  },
   {
     label: 'Check a signature',
     method: 'POST',
@@ -1789,6 +2098,7 @@ const money = (n: number) => `₦${Number(n || 0).toLocaleString(undefined, { mi
 const fmtDate = (iso?: string | null) => (iso ? new Date(iso).toLocaleString() : '—')
 const fmtDay = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString() : '')
 const fmtTime = (iso?: string | null) => (iso ? new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '')
+const fmtClock = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
 
 const statusLabel = (s: string) => (s === 'active' ? 'On' : s === 'inactive' ? 'Switched off' : 'Not switched on')
 const statusClass = (s: string) =>
@@ -1825,6 +2135,9 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.test-badge {
+  @apply rounded bg-violet-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-violet-700 dark:bg-violet-500/20 dark:text-violet-200;
+}
 .card-box {
   @apply rounded-2xl border border-gray-100 bg-white p-5 shadow-sm dark:border-navy-700 dark:bg-navy-800;
 }

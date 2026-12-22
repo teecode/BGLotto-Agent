@@ -113,6 +113,8 @@ export interface ShopApiWebhookEventView {
   resendCount: number
   lastResentAt?: string | null
   lastResentBy?: string | null
+  /** A test notification (Try it, or POST /webhooks/test): made-up data, "test": true in the body */
+  test?: boolean
 }
 
 export interface ShopApiWebhookEventDetail extends ShopApiWebhookEventView {
@@ -294,8 +296,12 @@ export const agencyApiAccess = {
     return data
   },
 
-  async testWebhook(): Promise<{ eventId: string; queued: boolean }> {
-    const { data } = await axios.post<{ eventId: string; queued: boolean }>(`${BASE}/webhook/test`)
+  /** Queues a test notification of one event type (webhook.test when left out) to the agency's webhook URL. */
+  async testWebhook(type?: string): Promise<{ eventId: string; queued: boolean; event: ShopApiWebhookEventDetail }> {
+    const { data } = await axios.post<{ eventId: string; queued: boolean; event: ShopApiWebhookEventDetail }>(
+      `${BASE}/webhook/test`,
+      type ? { type } : {},
+    )
     return data
   },
 
