@@ -514,7 +514,7 @@ export function apiDocGroups(view: ShopApiAccessView): DocGroup[] {
           about: 'Every rule a ticket is checked against, in one call: the rules the agency counters apply, and the limits MaxiLotto set for your agency. Check a ticket against them before you send it, so your customer sees the reason at once.',
           notes: [
             '`playEnabled` is `false` while MaxiLotto has stopped all play; tickets are then refused with `play_disabled`.',
-            '`ticket`: a ticket\'s total (`stakePerLine` × lines, over its bets) must be from `minTotal` to `maxTotal`, and each bet within its bet type\'s `minStake`–`maxStake`; otherwise `invalid_stake` or `invalid_ticket`. On an accumulator every selection counts the stake toward the total, as at the counters: ₦20,000 on 3 selections counts ₦60,000 and is refused, although the ticket costs ₦20,000.',
+            '`ticket`: a ticket\'s total (`stakePerLine` × lines, over its bets) must be from `minTotal` to `maxTotal`, and each bet within its bet type\'s `minStake`–`maxStake`; otherwise `invalid_stake` or `invalid_ticket`. An accumulator\'s stake counts once, however many selections it has: ₦20,000 on 3 selections is a ₦20,000 ticket. `accumulatorStakeCountsPerSelection` is always `false` (it was `true` before 23 December 2026).',
             '`agency`: `canPlay`, and the most one ticket (`maxStakePerTicket`) and one day (`dailyStakeLimit`) of API tickets may cost (`null`: no limit). `leftToday` is what you can still stake through the API today.',
             '`lotto.drawSets`: `machine` and `double` only on a draw whose `machineNumbersAllowed` is `true`; `double` puts half the stake on each set of numbers and is not offered on accumulators.',
             '`accumulator.groups`: at most `maxPicks` selections from one group (`0`: none of them). A pick on the machine numbers counts toward its group like one on the winning numbers. Bet types in no group have no limit, and a selection can be on a ticket once per draw set.',
@@ -524,7 +524,7 @@ export function apiDocGroups(view: ShopApiAccessView): DocGroup[] {
           response: {
             playEnabled: true,
             currency: 'NGN',
-            ticket: { minTotal: 5, maxTotal: 50000, accumulatorStakeCountsPerSelection: true },
+            ticket: { minTotal: 5, maxTotal: 50000, accumulatorStakeCountsPerSelection: false },
             agency: {
               canPlay: perms?.play ?? true,
               maxStakePerTicket: perms?.maxStakePerTicket ?? null,
@@ -621,7 +621,7 @@ export function apiDocGroups(view: ShopApiAccessView): DocGroup[] {
           notes: [
             'The same selection twice on one draw set is refused with `duplicate_selection`; the same selection on `winning` and on `machine` is two selections.',
             'Too many picks from one group (`accumulator.groups` in `GET /betting-rules`) is refused with `selection_limit_exceeded`, naming the group.',
-            'Each selection counts the stake toward the ₦50,000 ticket total, as at the counters, so the largest stake is ₦50,000 ÷ the number of selections (₦16,666.66 on 3); more is refused with `invalid_stake`.',
+            'The stake counts once toward the ₦5–₦50,000 ticket total, however many selections, so any accumulator can be staked up to ₦50,000; more is refused with `invalid_stake`.',
             'While MaxiLotto has accumulators switched off, they are refused with `accumulator_disabled` and `GET /daily-games` shows `accumulatorAllowed: false`.'
           ],
           money: 'Charges your agency wallet.',

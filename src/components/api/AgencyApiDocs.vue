@@ -715,7 +715,7 @@ const rules = computed(() => [
     title: 'Ticket rules',
     lines: [
       '`GET /betting-rules` has every rule a ticket is checked against, the same ones the agency counters apply, and the limits MaxiLotto set for your agency. Read it with `GET /bet-types`.',
-      'A ticket\'s total (`stakePerLine` × lines over its bets) is ₦5 to ₦50,000, and each bet keeps its bet type\'s `minStake`–`maxStake`.',
+      'A ticket\'s total (`stakePerLine` × lines over its bets; an accumulator\'s `stake` once) is ₦5 to ₦50,000, and each bet keeps its bet type\'s `minStake`–`maxStake`.',
     ],
   },
   {
@@ -723,7 +723,7 @@ const rules = computed(() => [
     lines: [
       'One `stake` on at least 2 selections, charged once. Every selection must win; the win is the stake times the selections\' win factors multiplied together.',
       'Each selection once per draw set, and no more picks from a group than `GET /betting-rules` allows: the same rules as at the counters.',
-      'Each selection counts the stake toward the ₦50,000 ticket total, as at the counters, so the largest stake is ₦50,000 ÷ the number of selections.',
+      'The stake counts once toward the ₦50,000 ticket total, however many selections, so any accumulator can be staked up to ₦50,000.',
     ],
   },
   {
