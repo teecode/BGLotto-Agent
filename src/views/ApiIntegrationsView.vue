@@ -1928,7 +1928,7 @@ interface Preset {
 const presets: Preset[] = [
   { label: 'Account', method: 'GET', path: '/account' },
   { label: 'Balance', method: 'GET', path: '/balance' },
-  { label: 'Open draws', method: 'GET', path: '/daily-games', note: '5/90 draws open now. Add ?gameType=sureballs for the Sure Balls round, or ?gameType=all for both.' },
+  { label: "Today's draws", method: 'GET', path: '/daily-games', note: "Today's 5/90 draws, as the counters list them: open ones first (isOpen: true), then closed ones. Add ?gameType=sureballs for the Sure Balls round, or ?gameType=all for both." },
   { label: 'Sure Balls round', method: 'GET', path: '/daily-games?gameType=sureballs' },
   { label: 'Bet types', method: 'GET', path: '/bet-types' },
   { label: 'Betting rules', method: 'GET', path: '/betting-rules' },
@@ -1951,7 +1951,7 @@ const presets: Preset[] = [
       type: 'single',
       bets: [{ betTypeId: 0, numbers: [12, 34], stakePerLine: 50, drawSet: 'winning' }],
     }),
-    note: 'Put in a customerId from Customers, a dailyGameId from Open draws and a betTypeId from Bet types first. The stake is charged to your agency wallet.',
+    note: "Put in a customerId from Customers, a dailyGameId from Today's draws (one with isOpen: true) and a betTypeId from Bet types first. The stake is charged to your agency wallet.",
   },
   {
     label: 'Book a bet',
@@ -1963,7 +1963,7 @@ const presets: Preset[] = [
       type: 'single',
       bets: [{ betTypeId: 0, numbers: [12, 34], stakePerLine: 50, drawSet: 'winning' }],
     }),
-    note: 'Put in a dailyGameId from Open draws and a betTypeId from Bet types first. Nothing is charged: you get a booking code back.',
+    note: "Put in a dailyGameId from Today's draws (one with isOpen: true) and a betTypeId from Bet types first. Nothing is charged: you get a booking code back.",
   },
   {
     label: 'Load a booking',
